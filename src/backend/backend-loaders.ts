@@ -2,7 +2,7 @@
  * The literal loader for every backend that backends.json names (27837, @cto 26cf4eaa).
  *
  * A variable `import(pkg)` hides the target from every consumer module graph, so the km-daemon closure digest could
- * not follow it and the whole `vendor/termless` root read as a named limit. One literal `import("@termless/<name>")`
+ * not follow it and the whole Termless checkout root read as a named limit. One literal `import("@termless/<name>")`
  * per entry lets the bundler trace each backend AND everything that backend imports (native bindings, @xterm and the
  * rest). This map must stay the same set as the `package` values in backends.json; tests/backend-loaders.test.ts
  * asserts it, so a backend added to one but not the other fails.

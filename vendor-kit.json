@@ -11,6 +11,7 @@
   },
   "overrides": {
     "oxfmt": "extra ignorePattern beyond canonical: docs/.vitepress/dist/",
-    "verify": "Automatic Verify paused under #31323 until the private ghostty-web publication hold lifts; retain manual dispatch."
+    "verify": "Automatic Verify paused under #31323 until the private ghostty-web publication hold lifts; retain manual dispatch.",
+    "source-siblings-install-order:.github/workflows/verify.yml#verify": "verify is the generated verify module (overridden only for the #31323 trigger pause); like the template, it installs the registry graph on purpose to check what would be published, and its install order belongs to the generator (@cto bb141b72)"
   }
 }
