@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/xtermjs/src/backend.ts",
-      blobOid: "82aac9a4eba3e3c013c587081853d0ddff4828db",
+      blobOid: "88dbac8a518042cc66a0e6f5437b0cb3a102c397",
     },
   ],
 } as const
