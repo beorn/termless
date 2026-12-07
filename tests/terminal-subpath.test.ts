@@ -33,7 +33,9 @@ describe("@termless/core/terminal", () => {
     if (!build.success || inputs === undefined) {
       throw new Error(`${entry} did not build: ${build.logs.map((log) => String(log.message ?? log)).join("; ")}`)
     }
-    const graph = Object.keys(inputs)
+    // Bun reports metafile input paths with the platform separator; on Windows they are backslashed, so normalize
+    // before matching or the checks below fail (endsWith) or pass vacuously (the backend filter).
+    const graph = Object.keys(inputs).map((path) => path.replaceAll("\\", "/"))
     expect(
       graph.some((path) => path.endsWith("src/terminal/index.ts")),
       graph.join("\n"),
