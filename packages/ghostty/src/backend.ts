@@ -63,7 +63,7 @@ import type { Mode } from "@termless/core/io"
 // inlined into this package's published bundle — giving ghostty a private
 // registry while consumers drain @termless/core's (silvery fresh-clone bug,
 // km vendor-CI seam 2026-07-02). Pure helpers may inline; state must not.
-import { pushWarning } from "@termless/core"
+import { pushWarning } from "@termless/core/terminal" // the package specifier, not the root barrel (#41726)
 import { encodeMouseReport, type MouseEncodingState } from "../../../src/terminal/mouse-encoding.ts"
 import { renderTerminalPng } from "./render.ts"
 import type { RenderOptions } from "./render.ts"

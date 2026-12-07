@@ -90,7 +90,7 @@ import type {
   TerminalCapabilities,
   Color,
 } from "@termless/core"
-import { encodeKeyToAnsi } from "@termless/core"
+import { encodeKeyToAnsi } from "@termless/core/terminal" // not the root: its backend registry reaches every backend (#41726)
 import { resolveXtermCellHyperlink, type XtermLinkCore } from "./xterm-link.ts"
 
 // ═══════════════════════════════════════════════════════

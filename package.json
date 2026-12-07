@@ -37,7 +37,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./io": "./src/io/index.ts"
+    "./io": "./src/io/index.ts",
+    "./terminal": "./src/terminal/index.ts"
   },
   "publishConfig": {
     "exports": {
@@ -50,6 +51,11 @@
         "types": "./dist/io/index.d.mts",
         "import": "./dist/io/index.mjs",
         "default": "./dist/io/index.mjs"
+      },
+      "./terminal": {
+        "types": "./dist/terminal/index.d.mts",
+        "import": "./dist/terminal/index.mjs",
+        "default": "./dist/terminal/index.mjs"
       }
     },
     "access": "public"
@@ -132,7 +138,8 @@
     },
     "entry": [
       "src/index.ts",
-      "src/io/index.ts"
+      "src/io/index.ts",
+      "src/terminal/index.ts"
     ],
     "format": "esm"
   },

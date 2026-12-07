@@ -42,7 +42,7 @@ import type {
   ViewportInputMode,
   ViewportRect,
 } from "./silvery-compat.ts"
-import { scanMouseDecsetTracking } from "@termless/core"
+import { scanMouseDecsetTracking } from "@termless/core/terminal"
 import { bufferFromRows, cloneBufferRows, mergeDirtyRows, type DirtyRect } from "../../../src/terminal/dirty-plane.ts"
 import { resolveXtermCellHyperlink, type XtermLinkCore } from "./xterm-link.ts"
 
@@ -201,11 +201,10 @@ const ANSI_16_HEX: readonly string[] = [
 function buildPalette256(): string[] {
   const palette: string[] = [...ANSI_16_HEX]
   const levels = [0x00, 0x5f, 0x87, 0xaf, 0xd7, 0xff]
-  for (let r = 0; r < 6; r++) {
-    for (let g = 0; g < 6; g++) {
-      for (let b = 0; b < 6; b++) {
-        const v = (levels[r]! << 16) | (levels[g]! << 8) | levels[b]!
-        palette.push(rgbHex(v))
+  for (const r of levels) {
+    for (const g of levels) {
+      for (const b of levels) {
+        palette.push(rgbHex((r << 16) | (g << 8) | b))
       }
     }
   }
@@ -279,7 +278,7 @@ function convertCell(c: IBufferCell | undefined, palettePassthrough: boolean, te
 function snapshotBuffer(term: XTerminal, palettePassthrough: boolean): CellBuffer {
   const cols = term.cols
   const rows = term.rows
-  const cells: Cell[] = new Array(cols * rows)
+  const cells = new Array<Cell>(cols * rows)
   const buf = term.buffer.active
   const viewportY = buf.viewportY
   for (let row = 0; row < rows; row++) {
@@ -293,7 +292,9 @@ function snapshotBuffer(term: XTerminal, palettePassthrough: boolean): CellBuffe
     rows,
     getCell(col: number, row: number): Cell {
       if (col < 0 || col >= cols || row < 0 || row >= rows) return BLANK_CELL
-      return cells[row * cols + col]!
+      const cell = cells[row * cols + col]
+      if (cell === undefined) throw new Error(`xterm viewport snapshot has no cell at ${col},${row} in ${cols}x${rows}`)
+      return cell
     },
   }
 }
@@ -354,7 +355,8 @@ function createAsyncEventStream(
 
       return {
         next(): Promise<IteratorResult<IslandInputEvent>> {
-          if (queue.length > 0) return Promise.resolve({ value: queue.shift()!, done: false })
+          const queued = queue.shift()
+          if (queued !== undefined) return Promise.resolve({ value: queued, done: false })
           if (done) return Promise.resolve({ value: undefined, done: true })
           return new Promise((resolve) => {
             pending = resolve
