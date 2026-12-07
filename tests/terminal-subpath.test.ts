@@ -25,7 +25,13 @@ describe("@termless/core/terminal", () => {
   })
 
   test("its module graph reaches no backend package and no backend registry", async () => {
-    const entry = fileURLToPath(import.meta.resolve("@termless/core/terminal"))
+    // The export's own target (package.json "./terminal"), by relative path: Bun on the Windows runner cannot resolve the
+    // package's self-reference through import.meta.resolve, and the test above already proves the export resolves.
+    const manifest = (await Bun.file(new URL("../package.json", import.meta.url)).json()) as {
+      exports: Record<string, unknown>
+    }
+    expect(manifest.exports["./terminal"]).toBe("./src/terminal/index.ts")
+    const entry = fileURLToPath(new URL("../src/terminal/index.ts", import.meta.url))
     const build = await Bun.build({ entrypoints: [entry], target: "bun", metafile: true, throw: false } as Parameters<
       typeof Bun.build
     >[0])
