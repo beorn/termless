@@ -418,6 +418,16 @@ The bare `termless` package is a re-export facade over `@termless/core` — noth
 
 The first four are engine-agnostic by construction: nothing in them can name, select, or install a specific terminal emulator. `termless/backends` is the **only** home of plurality, which makes the arity rule physical in the import path rather than a convention anyone has to remember — _if you never import `termless/backends`, you never have more than one engine._
 
+### `@termless/core` subpaths
+
+| Subpath                   | What it is                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `@termless/core`          | everything, including the backend registry, which loads every backend package                                                         |
+| `@termless/core/io`       | the io vocabulary: `Emulator`, `Event`, `pipe`, `micros`                                                                              |
+| `@termless/core/terminal` | the backend-free pieces: region views, `emulatorFromBackend`, `pushWarning`, `encodeKeyToAnsi`, `scanMouseDecsetTracking`; no backend |
+
+Import from `@termless/core/terminal` when your module graph must stay free of backends, for example a long-running process whose code closure is measured. The root's backend registry otherwise pulls in every backend package.
+
 ## Packages
 
 | Package                                     | Description                                                         |
