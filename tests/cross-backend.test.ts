@@ -339,11 +339,13 @@ describe("cross-backend conformance", () => {
         expect(s.screenLines).toBe(24)
       })
 
-      test("scrollback accumulates", () => {
+      test("scrollback accumulates on modern backends; vt100 keeps the screen alone", () => {
         const b = init(create)
         feedText(b, Array.from({ length: 30 }, (_, i) => `Line ${i}`).join("\r\n"))
         const s = b.getScrollback()
-        expect(s.totalLines).toBeGreaterThan(24)
+        // A DEC VT100 keeps no host history (vt100.js #34453), so its buffer is the 24-row screen.
+        if (isModern(_name)) expect(s.totalLines).toBeGreaterThan(24)
+        else expect(s.totalLines).toBe(24)
       })
     })
   })

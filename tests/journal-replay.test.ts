@@ -35,9 +35,11 @@ const backends: [string, BackendFactory][] = [
   ],
 ]
 
+// The screen alone: getLines() also returns retained history, which vterm.js keeps and the DEC engines do not (#34453).
 function visibleText(backend: TerminalBackend): string {
   return backend
     .getLines()
+    .slice(-backend.getScrollback().screenLines)
     .map((line) =>
       line
         .map((cell) => cell.char || " ")
@@ -78,7 +80,12 @@ describe("journal replay through termless backends", () => {
     )
     const [, vtermText] = rendered[0]!
     for (const [name, text] of rendered) {
-      expect(text, `${name} diverged from vterm on the same journal`).toBe(vtermText)
+      // On the resize to more rows vterm.js pulls retained history back onto the screen, as modern terminals do;
+      // a DEC engine has none to pull (#34453), so its screen is the bottom of vterm's, line for line.
+      const agrees = text === vtermText || vtermText.endsWith(`\n${text}`)
+      expect(agrees, `${name} diverged from vterm on the same journal:\n${text}\n--- vterm ---\n${vtermText}`).toBe(
+        true,
+      )
     }
   })
 

@@ -858,51 +858,25 @@ describe("createVt100Backend", () => {
     })
   })
 
-  // ── Scrollback accumulation ──
+  // ── No host history (vt100.js #34453, R3) ──
+  // A DEC VT100 keeps no memory of lines that scroll off the top, so the backend reports the screen alone.
 
-  describe("scrollback accumulation", () => {
-    test("writing more lines than rows pushes old lines to scrollback", () => {
+  describe("lines scrolled off the top are not retained", () => {
+    test("writing more lines than rows keeps only the screen", () => {
       const backend = createVt100Backend({ cols: 10, rows: 3 })
-
-      // Write 10 lines into a 3-row terminal
-      for (let i = 0; i < 10; i++) {
-        backend.feed(new TextEncoder().encode(`line${i}\r\n`))
-      }
-
-      const scrollback = backend.getScrollback()
-      // totalLines = scrollback.length + screenLines
-      // We wrote 10 newlines into 3 rows, so at least 7 lines should be in scrollback
-      expect(scrollback.totalLines).toBeGreaterThan(scrollback.screenLines)
-      expect(scrollback.totalLines).toBeGreaterThanOrEqual(10)
-
-      // getText() includes scrollback — should contain early lines
-      const text = backend.getText()
-      expect(text).toContain("line0")
-      expect(text).toContain("line1")
-      expect(text).toContain("line9")
+      for (let i = 0; i < 10; i++) backend.feed(new TextEncoder().encode(`line${i}\r\n`))
+      expect(backend.getScrollback()).toMatchObject({ totalLines: 3, screenLines: 3, viewportOffset: 0 })
+      expect(backend.getText()).not.toContain("line7")
+      expect(backend.getText()).toContain("line8")
+      expect(backend.getText()).toContain("line9")
       backend.destroy()
     })
 
-    test("scrollback respects scrollbackLimit", () => {
+    test("scrollbackLimit has no effect: nothing is retained under any limit", () => {
       const backend = createVt100Backend({ cols: 10, rows: 3, scrollbackLimit: 5 })
-
-      // Write 20 lines to overflow the scrollback limit
-      for (let i = 0; i < 20; i++) {
-        backend.feed(new TextEncoder().encode(`L${i.toString().padStart(2, "0")}\r\n`))
-      }
-
-      const scrollback = backend.getScrollback()
-      // scrollbackLimit=5: scrollback stores at most ~5 lines
-      // totalLines = scrollbackLength + screenLines
-      // The scrollback length should be capped around the limit
-      const scrollbackLength = scrollback.totalLines - scrollback.screenLines
-      expect(scrollbackLength).toBeLessThanOrEqual(7) // generous upper bound
-      expect(scrollbackLength).toBeGreaterThan(0) // some scrollback exists
-
-      // Very early lines should have been evicted from scrollback
-      const text = backend.getText()
-      expect(text).not.toContain("L00")
-      expect(text).not.toContain("L01")
+      for (let i = 0; i < 20; i++) backend.feed(new TextEncoder().encode(`L${i.toString().padStart(2, "0")}\r\n`))
+      expect(backend.getScrollback()).toMatchObject({ totalLines: 3, screenLines: 3, viewportOffset: 0 })
+      expect(backend.getText()).not.toContain("L17")
       backend.destroy()
     })
   })
@@ -1098,59 +1072,13 @@ describe("createVt100Backend", () => {
   // ── scrollViewport() ──
 
   describe("scrollViewport", () => {
-    test("scrollViewport changes viewportOffset after scrollback exists", () => {
-      const backend = createVt100Backend({ cols: 10, rows: 3 })
-
-      // Generate scrollback
-      for (let i = 0; i < 10; i++) {
-        backend.feed(new TextEncoder().encode(`line${i}\r\n`))
-      }
-
-      // At bottom: viewportOffset = totalLines - screenLines (absolute top row of viewport)
-      const initial = backend.getScrollback()
-      const bottomOffset = initial.totalLines - initial.screenLines
-      expect(initial.viewportOffset).toBe(bottomOffset)
-
-      // Scroll up by 3: viewport moves 3 rows earlier in the buffer
-      backend.scrollViewport(3)
-      expect(backend.getScrollback().viewportOffset).toBe(bottomOffset - 3)
-
-      // Scroll down by 1: viewport moves 1 row later
-      backend.scrollViewport(-1)
-      expect(backend.getScrollback().viewportOffset).toBe(bottomOffset - 2)
-      backend.destroy()
-    })
-
-    test("scrollViewport clamps at bottom (totalLines - screenLines)", () => {
-      const backend = createVt100Backend({ cols: 10, rows: 3 })
-
-      // Generate some scrollback
-      for (let i = 0; i < 10; i++) {
-        backend.feed(new TextEncoder().encode(`line${i}\r\n`))
-      }
-
-      const sb = backend.getScrollback()
-      const bottomOffset = sb.totalLines - sb.screenLines
-
-      // Try to scroll past bottom
-      backend.scrollViewport(-100)
-      expect(backend.getScrollback().viewportOffset).toBe(bottomOffset)
-      backend.destroy()
-    })
-
-    test("scrollViewport clamps at top (row 0)", () => {
+    test("scrollViewport in either direction leaves the viewport on the screen", () => {
       const backend = createVt100Backend({ cols: 10, rows: 3, scrollbackLimit: 5 })
-
-      // Generate scrollback
-      for (let i = 0; i < 10; i++) {
-        backend.feed(new TextEncoder().encode(`line${i}\r\n`))
+      for (let i = 0; i < 10; i++) backend.feed(new TextEncoder().encode(`line${i}\r\n`))
+      for (const delta of [3, -1, 1000, -100]) {
+        backend.scrollViewport(delta)
+        expect(backend.getScrollback()).toMatchObject({ viewportOffset: 0, totalLines: 3, screenLines: 3 })
       }
-
-      // Try to scroll way past top
-      backend.scrollViewport(1000)
-      const sb = backend.getScrollback()
-      // viewportOffset should be clamped at 0 (absolute top of buffer)
-      expect(sb.viewportOffset).toBe(0)
       backend.destroy()
     })
 
