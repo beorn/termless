@@ -55,8 +55,7 @@ describe("window-op probe responses — vt100 backend", () => {
 
     // vt100.js prints only the DEC repertoire, so "€" (U+20AC) is decoded whole, then ignored
     expect(backend.getCell(0, 0).char).toBe("!")
-    expect(backend.getText()).not.toContain("€")
-    expect(backend.getText()).not.toContain("\uFFFD")
+    expect(backend.getCell(0, 1).char).toBe("")
     expect(responses).toEqual([])
   })
 })

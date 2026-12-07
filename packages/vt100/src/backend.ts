@@ -237,7 +237,7 @@ export function createVt100Backend(
 
   const capabilities: TerminalCapabilities = {
     name: "vt100",
-    version: "0.16.0",
+    version: "0.17.0",
     truecolor: false,
     kittyKeyboard: false,
     kittyGraphics: false,
