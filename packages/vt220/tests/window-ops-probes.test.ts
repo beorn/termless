@@ -41,7 +41,7 @@ describe("window-op probe responses — vt220 backend", () => {
     expect(resizedResponses.join("")).toBe("\x1b[?62;1;2;6;7;8;9c")
   })
 
-  test("preserves multi-byte UTF-8 characters split across chunks when a chunk contains CSI 18t", () => {
+  test("ignores a split multi-byte character outside the DEC repertoire, then answers nothing to CSI 18t (#41643)", () => {
     const backend = createVt220Backend({ cols: 80, rows: 24 })
     const responses: string[] = []
     backend.onResponse = (b: Uint8Array): void => {
@@ -53,7 +53,9 @@ describe("window-op probe responses — vt220 backend", () => {
     backend.feed(new Uint8Array([0xe2]))
     backend.feed(new Uint8Array([0x82, 0xac, 0x1b, 0x5b, 0x31, 0x38, 0x74, 0x21]))
 
-    expect(backend.getText()).toContain("€!")
+    // vt220.js prints only the DEC repertoire, so "€" (U+20AC) is decoded whole, then ignored
+    expect(backend.getCell(0, 0).char).toBe("!")
+    expect(backend.getText()).not.toContain("€")
     expect(backend.getText()).not.toContain("\uFFFD")
     expect(responses).toEqual([])
   })

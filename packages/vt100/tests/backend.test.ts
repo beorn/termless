@@ -476,10 +476,10 @@ describe("createVt100Backend", () => {
 
   test("wide is always false (VT100 is ASCII + DEC special graphics)", () => {
     const backend = createVt100Backend({ cols: 80, rows: 24 })
-    // CJK character — vt100.js treats all chars as single-width
-    backend.feed(new TextEncoder().encode("\u5927"))
+    // vt100.js prints only 0x20-0x7E (#41643): a CJK character is ignored, so no cell is ever wide
+    backend.feed(new TextEncoder().encode("\u5927A"))
     const cell = backend.getCell(0, 0)
-    expect(cell.char).toBe("\u5927")
+    expect(cell.char).toBe("A")
     expect(cell.wide).toBe(false)
     backend.destroy()
   })
