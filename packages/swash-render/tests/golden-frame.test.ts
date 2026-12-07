@@ -74,7 +74,9 @@ describe.skipIf(!NATIVE)("swash renderer — golden frame", () => {
     // U+F0F6 — the Nerd Font private-use icon TUIs (km) use as a column
     // marker. The bundled Symbols Nerd Font face must cover it; before it was
     // bundled this rendered as a `.notdef` box.
-    const term = createTerminal({ backend: createVt100Backend(), cols: 4, rows: 1 })
+    // Glyphs outside 0x20-0x7E run through xterm: vt100.js prints only the DEC repertoire since 0.17.0 (#41643), so
+    // it leaves these cells empty and the renderer would get no ink to draw.
+    const term = createTerminal({ backend: createXtermBackend(), cols: 4, rows: 1 })
     try {
       term.feed("\u{F0F6}")
       const bmp = renderCells(term)
@@ -86,7 +88,7 @@ describe.skipIf(!NATIVE)("swash renderer — golden frame", () => {
 
   it("a col-0 left-overhanging glyph is not clipped against the bitmap edge", () => {
     const inkAtLeftEdge = (padding: number): number => {
-      const term = createTerminal({ backend: createVt100Backend(), cols: 4, rows: 1 })
+      const term = createTerminal({ backend: createXtermBackend(), cols: 4, rows: 1 })
       try {
         term.feed("\u{E0B0}")
         const bmp = renderCells(term, { padding })
@@ -108,7 +110,7 @@ describe.skipIf(!NATIVE)("swash renderer — golden frame", () => {
 
   it("glyph ink fills the cell with the tuned default metrics", () => {
     const inkBandFill = (opts?: { fontSize?: number; baseline?: number }): number => {
-      const term = createTerminal({ backend: createVt100Backend(), cols: 12, rows: 1 })
+      const term = createTerminal({ backend: createXtermBackend(), cols: 12, rows: 1 })
       try {
         term.feed("\u{C0}\u{C9}Mgjpqy{}")
         const bmp = renderCells(term, opts)
@@ -139,8 +141,8 @@ describe.skipIf(!NATIVE)("swash renderer — golden frame", () => {
   // The spike's headline finding: swash renders color emoji in color.
   it.skipIf(!HAS_COLOR_EMOJI)("renders a color emoji with chromatic ink", () => {
     // The xterm backend tracks wide emoji as one cell; the pure-TS vt100
-    // backend splits astral codepoints into UTF-16 surrogate halves, so the
-    // emoji-fidelity guard runs against xterm.
+    // backend prints only the DEC repertoire and ignores the emoji (#41643),
+    // so the emoji-fidelity guard runs against xterm.
     const term = createTerminal({ backend: createXtermBackend(), cols: 8, rows: 1 })
     try {
       // 🔥 fire — unambiguously colorful (orange/red). A wide glyph.
