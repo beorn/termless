@@ -4,21 +4,21 @@
     {
       "name": "vt100.js",
       "repository": "beorn/vterm",
-      "commit": "0b0eee83b5f938d9c4803623fddff51f9b94eed5",
+      "commit": "fee96c14461d2f60ceac87b612fc75b0c7b99efe",
       "directory": "packages/vt100",
       "pack": true
     },
     {
       "name": "vt220.js",
       "repository": "beorn/vterm",
-      "commit": "0b0eee83b5f938d9c4803623fddff51f9b94eed5",
+      "commit": "fee96c14461d2f60ceac87b612fc75b0c7b99efe",
       "directory": "packages/vt220",
       "pack": true
     },
     {
       "name": "vterm.js",
       "repository": "beorn/vterm",
-      "commit": "0b0eee83b5f938d9c4803623fddff51f9b94eed5",
+      "commit": "fee96c14461d2f60ceac87b612fc75b0c7b99efe",
       "directory": "packages/vterm",
       "pack": true
     },
