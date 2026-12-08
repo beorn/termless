@@ -270,3 +270,19 @@ test("VT220 returns null for unreported styles in measured and out-of-range cell
     backend.destroy()
   }
 })
+
+// hh #41708 (@cto f5c8857d): Terminfo's reflow probe reads this declaration to grade a measured empty history as the
+// engine's own limit, so it must match what vt220.js keeps: nothing once a line scrolls off the top (#34453).
+test("declares hostHistory absent and retains no scrolled-off line", () => {
+  const backend = createVt220Backend({ cols: 12, rows: 3 })
+  try {
+    for (let i = 0; i < 10; i++) backend.feed(new TextEncoder().encode(`line${i}\r\n`))
+    expect(backend.capabilities.hostHistory).toEqual({
+      available: false,
+      reason: "a DEC terminal keeps no lines that scroll off the top",
+    })
+    expect(backend.getScrollback()).toMatchObject({ totalLines: 3, screenLines: 3 })
+  } finally {
+    backend.destroy()
+  }
+})

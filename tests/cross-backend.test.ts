@@ -347,6 +347,16 @@ describe("cross-backend conformance", () => {
         if (isModern(_name)) expect(s.totalLines).toBeGreaterThan(24)
         else expect(s.totalLines).toBe(24)
       })
+
+      // hh #41708 (@cto f5c8857d): Terminfo's reflow probe grades a measured empty history as the engine's own limit
+      // only on a backend that declares hostHistory absent, so the declaration must match what the engine keeps.
+      test("declares hostHistory absent exactly when it keeps no history", () => {
+        const b = init(create)
+        feedText(b, Array.from({ length: 30 }, (_, i) => `Line ${i}`).join("\r\n"))
+        const kept = b.getScrollback().totalLines - 24
+        if (b.capabilities.hostHistory === undefined) expect(kept).toBeGreaterThan(0)
+        else expect({ kept, declared: b.capabilities.hostHistory.available }).toEqual({ kept: 0, declared: false })
+      })
     })
   })
 

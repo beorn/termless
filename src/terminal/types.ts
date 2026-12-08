@@ -113,6 +113,12 @@ export interface TerminalCapabilities {
   reflow: boolean
   /** Audited absence for this library subject. Undefined means undeclared, not supported or absent. */
   productViewport?: { available: false; reason: string }
+  /**
+   * Audited absence: this engine keeps no host history, so a line that scrolls off the top is gone (vt100.js and
+   * vt220.js from 0.17.0, as DEC terminals did; hh #34453, #41708). Undefined means undeclared, never "keeps history".
+   * A reader grades history from what it measures; this only says why a measured empty history is the engine's own.
+   */
+  hostHistory?: { available: false; reason: string }
   extensions: Set<string>
 }
 

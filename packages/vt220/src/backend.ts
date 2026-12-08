@@ -228,6 +228,7 @@ export function createVt220Backend(
     semanticPrompts: false,
     unicode: "1.0",
     reflow: false,
+    hostHistory: { available: false, reason: "a DEC terminal keeps no lines that scroll off the top" },
     extensions: new Set(["adapter-sources", "paste-encoding", "osc-metadata"]),
   }
 
