@@ -44,7 +44,7 @@
         "upng-js": "2.1.0",
       },
       "peerDependencies": {
-        "@termless/ghostty": "^0.11.0",
+        "@termless/ghostty": "^0.12.0",
         "node-pty": ">=1.0.0",
       },
       "optionalPeers": [
@@ -54,17 +54,17 @@
     },
     "packages/alacritty": {
       "name": "@termless/alacritty",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "devDependencies": {
         "@napi-rs/cli": "3.12.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/cli": {
       "name": "@termless/cli",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "bin": {
         "termless": "./bin/termless.ts",
       },
@@ -73,18 +73,18 @@
         "@napi-rs/canvas": "1.2.1",
         "@resvg/resvg-js": "2.6.2",
         "@silvery/commander": "^0.30.0",
-        "@termless/vterm": "0.11.0",
+        "@termless/vterm": "0.12.0",
         "loggily": "0.14.0",
         "react": "19.3.1",
         "silvery": "0.30.0",
         "zod": "4.6.7",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
-        "@termless/ghostty": "^0.11.0",
-        "@termless/peekaboo": "^0.11.0",
-        "@termless/vt100": "^0.11.0",
-        "@termless/xtermjs": "^0.11.0",
+        "@termless/core": "^0.12.0",
+        "@termless/ghostty": "^0.12.0",
+        "@termless/peekaboo": "^0.12.0",
+        "@termless/vt100": "^0.12.0",
+        "@termless/xtermjs": "^0.12.0",
         "playwright": "^1.59.0",
       },
       "optionalPeers": [
@@ -96,70 +96,70 @@
     },
     "packages/ghostty": {
       "name": "@termless/ghostty",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "@napi-rs/canvas": "1.2.1",
         "ghostty-web": "0.4.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/ghostty-native": {
       "name": "@termless/ghostty-native",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/kitty": {
       "name": "@termless/kitty",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/libvterm": {
       "name": "@termless/libvterm",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/peekaboo": {
       "name": "@termless/peekaboo",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
-        "@termless/vterm": "^0.11.0",
+        "@termless/core": "^0.12.0",
+        "@termless/vterm": "^0.12.0",
       },
     },
     "packages/swash-render": {
       "name": "@termless/swash-render",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "devDependencies": {
         "@napi-rs/cli": "3.12.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/termless": {
       "name": "termless",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "@termless/core": "workspace:*",
       },
     },
     "packages/viterm": {
       "name": "@termless/test",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "optionalDependencies": {
         "@napi-rs/canvas": "1.2.1",
         "@resvg/resvg-js": "2.6.2",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
         "playwright": "^1.59.0",
         "vitest": "^5.0.0",
       },
@@ -169,34 +169,34 @@
     },
     "packages/vt100": {
       "name": "@termless/vt100",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "vt100.js": "0.17.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/vt100-rust": {
       "name": "@termless/vt100-rust",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/vt220": {
       "name": "@termless/vt220",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "vt220.js": "0.17.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/vterm": {
       "name": "@termless/vterm",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "vterm.js": "0.17.0",
       },
@@ -204,35 +204,35 @@
         "@termless/xtermjs": "workspace:*",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/web-player": {
       "name": "@termless/web-player",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "@xterm/xterm": "6.0.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/wezterm": {
       "name": "@termless/wezterm",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
       },
     },
     "packages/xtermjs": {
       "name": "@termless/xtermjs",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "@xterm/addon-unicode11": "0.9.0",
         "@xterm/headless": "6.0.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.11.0",
+        "@termless/core": "^0.12.0",
         "silvery": ">=0.27.0 <1.0.0",
       },
       "optionalPeers": [
