@@ -45,7 +45,7 @@
     "postbuild:native": "bash ../../scripts/copy-native-addon.sh libtermless_alacritty_native termless-alacritty-native.node"
   },
   "devDependencies": {
-    "@napi-rs/cli": "3.10.5"
+    "@napi-rs/cli": "3.12.0"
   },
   "peerDependencies": {
     "@termless/core": "^0.11.0"
