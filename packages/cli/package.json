@@ -1,6 +1,6 @@
 {
   "name": "@termless/cli",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "CLI and MCP server for termless — terminal capture, screenshots, and AI agent integration",
   "keywords": [
     "ai-agent",
@@ -51,18 +51,18 @@
     "@napi-rs/canvas": "1.2.1",
     "@resvg/resvg-js": "2.6.2",
     "@silvery/commander": "^0.27.0",
-    "@termless/vterm": "0.11.0",
+    "@termless/vterm": "0.12.0",
     "loggily": "0.13.0",
     "react": "19.3.1",
     "silvery": "0.27.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@termless/core": "^0.11.0",
-    "@termless/ghostty": "^0.11.0",
-    "@termless/peekaboo": "^0.11.0",
-    "@termless/vt100": "^0.11.0",
-    "@termless/xtermjs": "^0.11.0",
+    "@termless/core": "^0.12.0",
+    "@termless/ghostty": "^0.12.0",
+    "@termless/peekaboo": "^0.12.0",
+    "@termless/vt100": "^0.12.0",
+    "@termless/xtermjs": "^0.12.0",
     "playwright": "^1.59.0"
   },
   "peerDependenciesMeta": {

@@ -1,6 +1,33 @@
 # Changelog
 
-## 0.11.0 (unreleased)
+## 0.12.0 - 2026-12-08
+
+### Added
+
+- `@termless/core/terminal`: the backend-free terminal pieces as their own
+  subpath, so a consumer can build a terminal without the package root, whose
+  backend registry reaches every backend. Silvery imports it; no published
+  `@termless/core` had it before this release.
+- Backends expose live native cell keys for runtime observations.
+- vterm forwards declared pixel geometry through the adapter lifecycle.
+- OSC 52 write witness for vterm.js and libvterm.
+- vt100 and vt220 declare that the engine keeps no host history.
+- ghostty-native moves to v1.4.0 (Zig 0.17); the kitty layout to 0.51.1.
+
+### Fixed
+
+- xtermjs streams its stdout decoder and gives input its own decoder.
+- The live recording overlay installs the process crash handler.
+- kitty stops claiming an input mark its getter does not return, and its
+  native module is identified by the reviewed archive.
+- The Node peer for Vitest matcher augmentation is aligned; the build resolves
+  core from the standalone repository root.
+
+### Changed
+
+- Publish all eighteen packages together at 0.12.0 with matching sibling ranges.
+
+## 0.11.0 - 2026-11-06
 
 ### Changed
 

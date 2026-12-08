@@ -1,6 +1,6 @@
 {
   "name": "@termless/peekaboo",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Peekaboo backend for termless — OS-level terminal automation and testing via real terminal apps",
   "keywords": [
     "accessibility",
@@ -42,8 +42,8 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@termless/core": "^0.11.0",
-    "@termless/vterm": "^0.11.0"
+    "@termless/core": "^0.12.0",
+    "@termless/vterm": "^0.12.0"
   },
   "tsdown": {
     "clean": true,
