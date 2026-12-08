@@ -1,5 +1,4 @@
-import { a as PlaybackEvent, c as PlaybackSink, d as TermlessPlayer, f as TermlessPlayerOptions, i as PlaybackControllerOptions, l as PlaybackState, n as CompiledPlayback, o as PlaybackFormat, r as PlaybackController, s as PlaybackRunOptions, t as CompilePlaybackOptions, u as PlaybackStatus } from "./types-IMvknTH1.mjs";
-//#region ../../src/recording/tape/parser.d.ts
+import { a as PlaybackEvent, c as PlaybackSink, d as TermlessPlayer, f as TermlessPlayerOptions, i as PlaybackControllerOptions, l as PlaybackState, n as CompiledPlayback, o as PlaybackFormat, r as PlaybackController, s as PlaybackRunOptions, t as CompilePlaybackOptions, u as PlaybackStatus } from "./types-BnWe_opI.mjs";
 /**
  * VHS .tape format parser for termless.
  *
@@ -66,15 +65,10 @@ interface TapeFile {
   commands: TapeCommand[];
   settings: Record<string, string>;
 }
-//#endregion
-//#region src/compile.d.ts
-declare function compilePlaybackSource(source: string, options?: CompilePlaybackOptions): CompiledPlayback;
-declare function compileAsciicastSource(source: string, options?: CompilePlaybackOptions): CompiledPlayback;
-declare function compileTapeSource(source: string, options?: CompilePlaybackOptions): CompiledPlayback;
-declare function compileTape(tape: TapeFile, options?: CompilePlaybackOptions): CompiledPlayback;
-//#endregion
-//#region src/controller.d.ts
-declare function createPlaybackController(playback: CompiledPlayback, sink: PlaybackSink, options?: PlaybackControllerOptions): PlaybackController;
-//#endregion
-export { type CompilePlaybackOptions, type CompiledPlayback, type PlaybackController, type PlaybackControllerOptions, type PlaybackEvent, type PlaybackFormat, type PlaybackRunOptions, type PlaybackSink, type PlaybackState, type PlaybackStatus, type TermlessPlayer, type TermlessPlayerOptions, compileAsciicastSource, compilePlaybackSource, compileTape, compileTapeSource, createPlaybackController };
+export declare function compilePlaybackSource(source: string, options?: CompilePlaybackOptions): CompiledPlayback;
+export declare function compileAsciicastSource(source: string, options?: CompilePlaybackOptions): CompiledPlayback;
+export declare function compileTapeSource(source: string, options?: CompilePlaybackOptions): CompiledPlayback;
+export declare function compileTape(tape: TapeFile, options?: CompilePlaybackOptions): CompiledPlayback;
+export declare function createPlaybackController(playback: CompiledPlayback, sink: PlaybackSink, options?: PlaybackControllerOptions): PlaybackController;
+export type { CompilePlaybackOptions, CompiledPlayback, PlaybackController, PlaybackControllerOptions, PlaybackEvent, PlaybackFormat, PlaybackRunOptions, PlaybackSink, PlaybackState, PlaybackStatus, TermlessPlayer, TermlessPlayerOptions };
 //# sourceMappingURL=index.d.mts.map

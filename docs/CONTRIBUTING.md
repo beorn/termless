@@ -170,7 +170,7 @@ const backends: [string, BackendFactory][] = [
   ["xterm", () => createXtermBackend()],
   ["ghostty", () => createGhosttyBackend(undefined, ghostty)],
   ["vt100", () => createVt100Backend()],
-  ["<name>", () => create < Name > Backend()], // <-- add this
+  ["<name>", () => createYourBackend()], // <-- add this
 ]
 ```
 

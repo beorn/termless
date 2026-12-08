@@ -1,6 +1,4 @@
-import { d as TermlessPlayer, f as TermlessPlayerOptions, n as CompiledPlayback } from "./types-IMvknTH1.mjs";
-//#region src/browser.server.d.ts
-declare function createTermlessPlayer(element: HTMLElement, source: string | CompiledPlayback, options?: TermlessPlayerOptions): TermlessPlayer;
-//#endregion
-export { type TermlessPlayer, type TermlessPlayerOptions, createTermlessPlayer };
+import { d as TermlessPlayer, f as TermlessPlayerOptions, n as CompiledPlayback } from "./types-BnWe_opI.mjs";
+export declare function createTermlessPlayer(element: HTMLElement, source: string | CompiledPlayback, options?: TermlessPlayerOptions): TermlessPlayer;
+export type { TermlessPlayer, TermlessPlayerOptions };
 //# sourceMappingURL=browser.server.d.mts.map
