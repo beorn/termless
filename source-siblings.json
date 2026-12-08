@@ -25,20 +25,20 @@
     {
       "name": "@silvery/commander",
       "repository": "beorn/silvery",
-      "commit": "be468e44f3ffee529f307d96ae24a38604462a11",
+      "commit": "560e33e790cd6fbe637dfcbf1b0bdab6688cfed9",
       "directory": "packages/commander",
       "pack": true
     },
     {
       "name": "loggily",
       "repository": "beorn/loggily",
-      "commit": "55bdc5a0f5604edb8947c4a295c5f00593030f93",
+      "commit": "dcd22a3d660b2980ed5de038d98955ca4116953c",
       "pack": true
     },
     {
       "name": "silvery",
       "repository": "beorn/silvery",
-      "commit": "be468e44f3ffee529f307d96ae24a38604462a11",
+      "commit": "560e33e790cd6fbe637dfcbf1b0bdab6688cfed9",
       "pack": true
     },
     {
