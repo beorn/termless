@@ -41,6 +41,9 @@
     },
     "access": "public"
   },
+  "scripts": {
+    "build": "tsdown"
+  },
   "dependencies": {
     "vt220.js": "0.17.0"
   },
