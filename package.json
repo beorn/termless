@@ -38,7 +38,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./io": "./src/io/index.ts",
-    "./terminal": "./src/terminal/index.ts"
+    "./terminal": "./src/terminal/index.ts",
+    "./terminal/spawn": "./src/terminal/spawn.ts"
   },
   "publishConfig": {
     "exports": {
