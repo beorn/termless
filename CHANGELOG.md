@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.13.0 - 2026-12-14
+
+### Added
+
+- `@termless/core` exports the terminal spawn module `tools/` imports (#43878).
+- Alacritty's native adapter enables the kitty keyboard protocol.
+
+### Fixed
+
+- vt100, vt220, vt100-rust, xterm.js headless and Ghostty WASM report an
+  unknown cursor style as `null` instead of a constant `"block"`. A consumer
+  that read `"block"` there now reads unknown, so a probe reports a to-do
+  instead of a wrong Unsupported verdict.
+- vt220 gains the `tsdown` build script its siblings have (#41850).
+- The suite is 41 files, down from 162, with the nine tests the cut left
+  uncovered restored and viterm's svg-serializer snapshot put back (#42491).
+
+### Changed
+
+- Follows silvery 0.30.0, loggily 0.14.0, vitepress-enrich 0.5.0 and oxfmt
+  0.82.0; the web-player chunks are rebuilt (#41964).
+- Publish all eighteen packages together at 0.13.0 with matching sibling ranges.
+
 ## 0.12.0 - 2026-12-08
 
 ### Added
