@@ -342,6 +342,7 @@ impl AlacrittyTerminal {
         config.scrolling_history = scrollback_limit.unwrap_or(1000) as usize;
         let osc52 = Osc52::CopyPaste;
         config.osc52 = osc52;
+        config.kitty_keyboard = true;
 
         let size = TermSize {
             cols: cols as usize,
