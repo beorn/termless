@@ -54,7 +54,7 @@ interface NapiCursor {
   x: number
   y: number
   visible: boolean
-  style: string
+  style?: string | null
 }
 
 interface NapiScrollback {
@@ -306,7 +306,7 @@ export function createVt100RustBackend(
       x: cursor.x,
       y: cursor.y,
       visible: cursor.visible,
-      style: (cursor.style as Cursor["style"]) ?? "block",
+      style: (cursor.style as Cursor["style"] | null | undefined) ?? null,
     }
   }
 

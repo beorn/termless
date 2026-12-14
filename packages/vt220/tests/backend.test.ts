@@ -180,6 +180,14 @@ describe("createVt220Backend", () => {
     backend.destroy()
   })
 
+  test("reports cursor style unknown rather than inventing block", () => {
+    const backend = createVt220Backend()
+    backend.init({ cols: 80, rows: 24 })
+    backend.feed(new TextEncoder().encode("\x1b[6 q")) // DECSCUSR steady bar
+    expect(backend.getCursor().style).toBeNull()
+    backend.destroy()
+  })
+
   test("can be eagerly initialized via opts", () => {
     const backend = createVt220Backend({ cols: 60, rows: 20 })
     expect(backend.getText()).toBeDefined()

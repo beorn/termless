@@ -202,7 +202,7 @@ export function createVt100Backend(
       x: pos.x,
       y: pos.y,
       visible: s.getCursorVisible(),
-      style: "block",
+      style: null, // vt100.js keeps no cursor-style state; null reports it unknown, not "block".
     }
   }
 

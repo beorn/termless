@@ -662,7 +662,7 @@ export function createXtermBackend(
       // oxlint-disable-next-line typescript/no-deprecated -- Legacy cursor alias required by TerminalBackend.
       y: t.buffer.active.cursorY,
       visible: cursorVisible(t),
-      style: "block", // default — headless doesn't expose cursor style
+      style: null, // headless exposes no cursor-style readback; null reports it unknown, not "block".
     }
   }
 

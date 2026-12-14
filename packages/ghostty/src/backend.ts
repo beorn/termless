@@ -659,7 +659,7 @@ export function createGhosttyBackend(
       // oxlint-disable-next-line typescript/no-deprecated -- Legacy cursor alias required by TerminalBackend.
       y: cursor.y,
       visible: rawVisible === true || rawVisible === 1 ? true : rawVisible === false || rawVisible === 0 ? false : null,
-      style: "block", // Ghostty WASM doesn't expose cursor style directly
+      style: null, // Ghostty WASM exposes no cursor-style readback; null reports it unknown, not "block".
     }
   }
 

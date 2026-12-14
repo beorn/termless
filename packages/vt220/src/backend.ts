@@ -187,7 +187,7 @@ export function createVt220Backend(
       x: pos.x,
       y: pos.y,
       visible: s.getCursorVisible(),
-      style: "block",
+      style: null, // vt220.js keeps no cursor-style state; null reports it unknown, not "block".
     }
   }
 

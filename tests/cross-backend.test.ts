@@ -197,6 +197,7 @@ describe("cross-backend conformance", () => {
         feedText(b, "\x1b[5C")
         expect(b.getCursor().x).toBe(5)
       })
+
     })
   })
 

@@ -205,7 +205,7 @@ pub struct NapiCursor {
     pub x: u32,
     pub y: u32,
     pub visible: bool,
-    pub style: String,
+    pub style: Option<String>,
 }
 
 #[napi(object)]
@@ -392,7 +392,7 @@ impl Vt100RustTerminal {
             x: col as u32,
             y: row as u32,
             visible: !screen.hide_cursor(),
-            style: "block".to_string(),
+            style: None,
         })
     }
 

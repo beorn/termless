@@ -35,6 +35,14 @@ try {
 describe.skipIf(nativeBuildError !== null)(
   `Rust vt100 backend attributes${nativeBuildError ? ` (unavailable: ${nativeBuildError})` : ""}`,
   () => {
+    test("reports cursor style unknown rather than inventing block", () => {
+      const backend = createVt100RustBackend()
+      backend.init({ cols: 80, rows: 24 })
+      backend.feed(new TextEncoder().encode("\x1b[6 q")) // DECSCUSR steady bar
+      expect(backend.getCursor().style).toBeNull()
+      backend.destroy()
+    })
+
     // The separate native CSI callback must report each missing style, while a
     // same-run handled SGR proves both the reader and state path work.
     test("unhandled CSI numbers retain native parameter groups with a handled SGR control", () => {
