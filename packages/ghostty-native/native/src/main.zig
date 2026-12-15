@@ -306,6 +306,7 @@ fn initModule(js: *napigen.JsContext, exports: napigen.napi_value) napigen.Error
     try js.setNamedProperty(exports, "feed", try js.createFunction(feed));
     try js.setNamedProperty(exports, "encodePaste", try js.createFunction(encodePaste));
     try js.setNamedProperty(exports, "encodeKey", try js.createFunction(encodeKey));
+    try js.setNamedProperty(exports, "encodeMouse", try js.createFunction(encodeMouse));
     try js.setNamedProperty(exports, "resize", try js.createFunction(resizeTerm));
     try js.setNamedProperty(exports, "reset", try js.createFunction(resetTerm));
     try js.setNamedProperty(exports, "getText", try js.createFunction(getText));
@@ -494,6 +495,81 @@ fn encodePaste(js: *napigen.JsContext, handle: *TerminalHandle, value: napigen.n
     var output = std.Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     for (parts) |part| try output.writer.writeAll(part);
+    return jsBytes(js, output.written());
+}
+
+const MouseInput = struct {
+    x: f64,
+    y: f64,
+    pixelX: ?f64,
+    pixelY: ?f64,
+    cellWidth: ?f64,
+    cellHeight: ?f64,
+    button: []const u8,
+    action: []const u8,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+};
+
+fn encodeMouse(js: *napigen.JsContext, handle: *TerminalHandle, input: MouseInput) !napigen.napi_value {
+    const terminal = &handle.terminal;
+    if (terminal.flags.mouse_event == .none) return jsBytes(js, &.{});
+
+    const action: ghostty.input.MouseAction = if (std.mem.eql(u8, input.action, "move"))
+        .motion
+    else
+        std.meta.stringToEnum(ghostty.input.MouseAction, input.action) orelse return error.InvalidMouseAction;
+    const button: ?ghostty.input.MouseButton = if (std.mem.eql(u8, input.button, "none"))
+        null
+    else if (std.mem.eql(u8, input.button, "wheelUp"))
+        .four
+    else if (std.mem.eql(u8, input.button, "wheelDown"))
+        .five
+    else
+        std.meta.stringToEnum(ghostty.input.MouseButton, input.button) orelse return error.InvalidMouseButton;
+    if (button == null and action != .motion) return jsBytes(js, &.{});
+
+    const pixel_mode = terminal.flags.mouse_format == .sgr_pixels;
+    const cell_width = if (pixel_mode) input.cellWidth orelse return error.MissingMousePixelGeometry else 1;
+    const cell_height = if (pixel_mode) input.cellHeight orelse return error.MissingMousePixelGeometry else 1;
+    const cols: f64 = @floatFromInt(terminal.cols);
+    const rows: f64 = @floatFromInt(terminal.rows);
+    const width = cols * cell_width;
+    const height = rows * cell_height;
+    // The core uses f32 positions. Refuse values outside the exact integer range.
+    const exact_pixel_limit = 1 << 24;
+    for ([_]f64{ cell_width, cell_height, width, height }) |dimension| {
+        if (!std.math.isFinite(dimension) or dimension < 1 or dimension > exact_pixel_limit or
+            @trunc(dimension) != dimension) return error.InvalidMousePixelGeometry;
+    }
+    if (!std.math.isFinite(input.x) or !std.math.isFinite(input.y) or input.x < 0 or input.y < 0 or
+        @trunc(input.x) != input.x or @trunc(input.y) != input.y) return error.InvalidMouseCell;
+    if ((input.pixelX == null) != (input.pixelY == null)) return error.InvalidMousePixel;
+
+    // Grid protocols consume cells. SGR pixels are one-based on the wire but zero-based in MouseEvent.
+    const x = if (pixel_mode) (input.pixelX orelse input.x * cell_width) + 1 else @min(input.x, cols - 1);
+    const y = if (pixel_mode) (input.pixelY orelse input.y * cell_height) + 1 else @min(input.y, rows - 1);
+    const max_grid_index = std.math.maxInt(size.CellCountInt);
+    if (!std.math.isFinite(x) or !std.math.isFinite(y) or x < 0 or y < 0 or
+        (pixel_mode and (x < 1 or y < 1)) or @trunc(x) != x or @trunc(y) != y or
+        x > exact_pixel_limit or y > exact_pixel_limit or x / cell_width > max_grid_index or
+        y / cell_height > max_grid_index) return error.InvalidMousePixel;
+
+    var options = ghostty.input.MouseEncodeOptions.fromTerminal(terminal, .{
+        .screen = .{ .width = @intFromFloat(width), .height = @intFromFloat(height) },
+        .cell = .{ .width = @intFromFloat(cell_width), .height = @intFromFloat(cell_height) },
+        .padding = .{},
+    });
+    options.any_button_pressed = button != null and action != .release;
+    var output = std.Io.Writer.Allocating.init(allocator);
+    defer output.deinit();
+    try ghostty.input.encodeMouse(&output.writer, .{
+        .action = action,
+        .button = button,
+        .mods = .{ .shift = input.shift, .ctrl = input.ctrl, .alt = input.alt },
+        .pos = .{ .x = @floatCast(x), .y = @floatCast(y) },
+    }, options);
     return jsBytes(js, output.written());
 }
 
@@ -883,7 +959,7 @@ fn getMode(handle: *TerminalHandle, mode_name: []const u8) ?bool {
     if (std.mem.eql(u8, mode_name, "applicationCursor")) return handle.terminal.modes.get(.cursor_keys);
     if (std.mem.eql(u8, mode_name, "applicationKeypad")) return handle.terminal.modes.get(.keypad_keys);
     if (std.mem.eql(u8, mode_name, "autoWrap")) return handle.terminal.modes.get(.wraparound);
-    if (std.mem.eql(u8, mode_name, "mouseTracking")) return handle.terminal.modes.get(.mouse_event_normal);
+    if (std.mem.eql(u8, mode_name, "mouseTracking")) return handle.terminal.flags.mouse_event != .none;
     if (std.mem.eql(u8, mode_name, "focusTracking")) return handle.terminal.modes.get(.focus_event);
     if (std.mem.eql(u8, mode_name, "originMode")) return handle.terminal.modes.get(.origin);
     if (std.mem.eql(u8, mode_name, "insertMode")) return handle.terminal.modes.get(.insert);

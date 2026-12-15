@@ -30,8 +30,11 @@ import type {
   SemanticMarkExtension,
   CellSemanticType,
   CellSemanticTypeExtension,
+  MouseEvent,
+  MouseEncodingExtension,
   MouseShapeExtension,
 } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
 
 // ═══════════════════════════════════════════════════════
@@ -108,6 +111,18 @@ interface NativeModule {
     ctrl: boolean,
     alt: boolean,
     superMod: boolean,
+  ): Uint8Array
+  encodeMouse?(
+    handle: NativeTerminalHandle,
+    input: Omit<MouseEvent, "pixel" | "shift" | "ctrl" | "alt"> & {
+      pixelX: number | null
+      pixelY: number | null
+      cellWidth: number | null
+      cellHeight: number | null
+      shift: boolean
+      ctrl: boolean
+      alt: boolean
+    },
   ): Uint8Array
   resize(handle: NativeTerminalHandle, cols: number, rows: number): void
   reset(handle: NativeTerminalHandle): void
@@ -277,6 +292,7 @@ export function createGhosttyNativeBackend(
 ): TerminalBackend &
   PasteEncodingExtension &
   KeyEncodingExtension &
+  MouseEncodingExtension &
   HyperlinkExtension &
   DefaultColorsExtension &
   AdapterSourcesExtension &
@@ -287,6 +303,7 @@ export function createGhosttyNativeBackend(
     "getCwd" | "getProgress" | "getToasts"
   > {
   let handle: NativeTerminalHandle | null = null
+  let pixelGeometry: TerminalOptions["pixelGeometry"]
 
   function ensureHandle(): NativeTerminalHandle {
     if (!handle) throw new Error("ghostty-native backend not initialized — call init() first")
@@ -294,13 +311,12 @@ export function createGhosttyNativeBackend(
   }
 
   function init(options: TerminalOptions): void {
-    if (handle) {
-      const native = loadGhosttyNative()
-      native.destroyTerminal(handle)
-    }
-
+    const geometry = declaredPixelGeometry("ghostty-native", options)
     const native = loadGhosttyNative()
-    handle = native.createTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
+    const nextHandle = native.createTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
+    if (handle) native.destroyTerminal(handle)
+    handle = nextHandle
+    pixelGeometry = geometry
   }
 
   if (opts) {
@@ -308,6 +324,7 @@ export function createGhosttyNativeBackend(
       cols: opts.cols ?? DEFAULT_COLS,
       rows: opts.rows ?? DEFAULT_ROWS,
       scrollbackLimit: opts.scrollbackLimit,
+      pixelGeometry: opts.pixelGeometry,
     })
   }
 
@@ -392,6 +409,29 @@ export function createGhosttyNativeBackend(
       )
     }
     return native.encodePaste(h, new TextEncoder().encode(text))
+  }
+
+  function encodeMouse(event: MouseEvent): Uint8Array | null {
+    const native = loadGhosttyNative()
+    if (typeof native.encodeMouse !== "function") {
+      throw new Error(
+        "The loaded Ghostty native addon predates encodeMouse; rebuild it:\n  cd packages/ghostty-native && bash build/build.sh",
+      )
+    }
+    const bytes = native.encodeMouse(ensureHandle(), {
+      x: event.x,
+      y: event.y,
+      action: event.action,
+      button: event.button,
+      pixelX: event.pixel?.x ?? null,
+      pixelY: event.pixel?.y ?? null,
+      cellWidth: pixelGeometry?.cellWidth ?? null,
+      cellHeight: pixelGeometry?.cellHeight ?? null,
+      shift: !!event.shift,
+      ctrl: !!event.ctrl,
+      alt: !!event.alt,
+    })
+    return bytes.length > 0 ? new Uint8Array(bytes) : null
   }
 
   function resize(newCols: number, newRows: number): void {
@@ -516,6 +556,7 @@ export function createGhosttyNativeBackend(
       "semantic-command-end",
       "semantic-cells",
       "mouse-shape",
+      "mouse-encoding",
     ]),
   }
 
@@ -610,6 +651,7 @@ export function createGhosttyNativeBackend(
   const backend: TerminalBackend &
     PasteEncodingExtension &
     KeyEncodingExtension &
+    MouseEncodingExtension &
     HyperlinkExtension &
     DefaultColorsExtension &
     AdapterSourcesExtension &
@@ -625,6 +667,7 @@ export function createGhosttyNativeBackend(
     destroy,
     feed,
     encodePaste,
+    encodeMouse,
     resize,
     reset,
     getText,

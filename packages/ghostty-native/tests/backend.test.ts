@@ -35,6 +35,49 @@ describe.skipIf(nativeBuildError !== null)("Ghostty native semantic, pointer and
     }
   })
 
+  test("encodes mouse input with Ghostty's active tracking and format", () => {
+    const backend = createGhosttyNativeBackend({ cols: 24, rows: 8, pixelGeometry: { cellWidth: 10, cellHeight: 20 } })
+    const encode = (text: string) => new TextEncoder().encode(text)
+    const feed = (text: string) => backend.feed(encode(text))
+    const click = { x: 4, y: 2, button: "left", action: "press" } as const
+    const reply = vi.fn()
+    backend.onResponse = reply
+    try {
+      expect(backend.capabilities.extensions.has("mouse-encoding")).toBe(true)
+      expect(backend.encodeMouse(click)).toBeNull()
+      feed("\x1b[?9h")
+      expect(backend.getMode("mouseTracking")).toBe(true)
+      expect(backend.encodeMouse(click)).toEqual(encode("\x1b[M %#"))
+      expect(backend.encodeMouse({ ...click, action: "release" })).toBeNull()
+
+      feed("\x1b[?9l\x1b[?1002h\x1b[?1006h")
+      expect(backend.getMode("mouseTracking")).toBe(true)
+      expect(backend.encodeMouse({ ...click, action: "move" })).toEqual(encode("\x1b[<32;5;3M"))
+
+      feed("\x1b[?1002;1006l\x1b[?1000;1015h")
+      expect(backend.encodeMouse(click)).toEqual(encode("\x1b[32;5;3M"))
+      feed("\x1b[?1015l\x1b[?1016h")
+      const pixel = { x: 40, y: 24 }
+      expect(backend.encodeMouse({ ...click, pixel })).toEqual(encode("\x1b[<0;41;25M"))
+      expect(backend.encodeMouse({ ...click, pixel, action: "release" })).toEqual(encode("\x1b[<0;41;25m"))
+      expect(reply).not.toHaveBeenCalled()
+    } finally {
+      backend.destroy()
+    }
+  })
+
+  test("requires declared viewport geometry for Ghostty pixel mouse input", () => {
+    const backend = createGhosttyNativeBackend({ cols: 24, rows: 8 })
+    try {
+      backend.feed(new TextEncoder().encode("\x1b[?1000;1016h"))
+      expect(() =>
+        backend.encodeMouse({ x: 4, y: 2, pixel: { x: 40, y: 24 }, button: "left", action: "press" }),
+      ).toThrow(/MissingMousePixelGeometry/)
+    } finally {
+      backend.destroy()
+    }
+  })
+
   test("reads canonical mouse state and the compiled graphics capability across native lifetimes", () => {
     const backend = createGhosttyNativeBackend({ cols: 12, rows: 3 })
     const other = createGhosttyNativeBackend({ cols: 12, rows: 3 })
