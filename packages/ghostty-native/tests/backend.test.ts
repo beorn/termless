@@ -78,6 +78,26 @@ describe.skipIf(nativeBuildError !== null)("Ghostty native semantic, pointer and
     }
   })
 
+  test("reports measured pixel geometry and current grid size", () => {
+    const backend = createGhosttyNativeBackend({ cols: 24, rows: 8, pixelGeometry: { cellWidth: 10, cellHeight: 20 } })
+    const replies: string[] = []
+    backend.onResponse = (data) => replies.push(new TextDecoder().decode(data))
+    const query = () => {
+      replies.length = 0
+      backend.feed(new TextEncoder().encode("\x1b[14t\x1b[16t\x1b[18t\x1b[19t"))
+      return replies.join("")
+    }
+    try {
+      expect(query()).toBe("\x1b[4;160;240t\x1b[6;20;10t\x1b[8;8;24t\x1b[9;8;24t")
+      backend.resize(30, 10)
+      expect(query()).toBe("\x1b[4;200;300t\x1b[6;20;10t\x1b[8;10;30t\x1b[9;10;30t")
+      backend.init({ cols: 24, rows: 8 })
+      expect(query()).toBe("\x1b[8;8;24t\x1b[9;8;24t")
+    } finally {
+      backend.destroy()
+    }
+  })
+
   test("reads canonical mouse state and the compiled graphics capability across native lifetimes", () => {
     const backend = createGhosttyNativeBackend({ cols: 12, rows: 3 })
     const other = createGhosttyNativeBackend({ cols: 12, rows: 3 })

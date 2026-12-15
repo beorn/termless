@@ -117,13 +117,12 @@ interface NativeModule {
     input: Omit<MouseEvent, "pixel" | "shift" | "ctrl" | "alt"> & {
       pixelX: number | null
       pixelY: number | null
-      cellWidth: number | null
-      cellHeight: number | null
       shift: boolean
       ctrl: boolean
       alt: boolean
     },
   ): Uint8Array
+  setPixelGeometry?(handle: NativeTerminalHandle, width: number, height: number): void
   resize(handle: NativeTerminalHandle, cols: number, rows: number): void
   reset(handle: NativeTerminalHandle): void
   getText(handle: NativeTerminalHandle): string
@@ -303,7 +302,6 @@ export function createGhosttyNativeBackend(
     "getCwd" | "getProgress" | "getToasts"
   > {
   let handle: NativeTerminalHandle | null = null
-  let pixelGeometry: TerminalOptions["pixelGeometry"]
 
   function ensureHandle(): NativeTerminalHandle {
     if (!handle) throw new Error("ghostty-native backend not initialized — call init() first")
@@ -313,10 +311,21 @@ export function createGhosttyNativeBackend(
   function init(options: TerminalOptions): void {
     const geometry = declaredPixelGeometry("ghostty-native", options)
     const native = loadGhosttyNative()
+    const setPixelGeometry = native.setPixelGeometry
+    if (geometry && !setPixelGeometry) {
+      throw new Error(
+        "The loaded Ghostty native addon predates pixel geometry; rebuild it:\n  cd packages/ghostty-native && bash build/build.sh",
+      )
+    }
     const nextHandle = native.createTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
+    try {
+      if (geometry && setPixelGeometry) setPixelGeometry(nextHandle, geometry.cellWidth, geometry.cellHeight)
+    } catch (error) {
+      native.destroyTerminal(nextHandle)
+      throw error
+    }
     if (handle) native.destroyTerminal(handle)
     handle = nextHandle
-    pixelGeometry = geometry
   }
 
   if (opts) {
@@ -425,8 +434,6 @@ export function createGhosttyNativeBackend(
       button: event.button,
       pixelX: event.pixel?.x ?? null,
       pixelY: event.pixel?.y ?? null,
-      cellWidth: pixelGeometry?.cellWidth ?? null,
-      cellHeight: pixelGeometry?.cellHeight ?? null,
       shift: !!event.shift,
       ctrl: !!event.ctrl,
       alt: !!event.alt,

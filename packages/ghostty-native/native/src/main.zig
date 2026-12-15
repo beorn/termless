@@ -66,6 +66,8 @@ const ClipboardWrite = struct {
     payload: []const u8,
 };
 
+const CellGeometry = struct { width: u32, height: u32 };
+
 /// Retains the adapter's typed observations and queues Ghostty's own replies for JS.
 const ResponseHandler = struct {
     engine: EngineHandler,
@@ -77,6 +79,7 @@ const ResponseHandler = struct {
     semantic_marks: *std.ArrayList(SemanticMark),
     clipboard_writes: *std.ArrayList(ClipboardWrite),
     paste_selector: *?u8,
+    cell_geometry: ?CellGeometry = null,
     /// Reply bytes not yet read by `readResponse`, in stream order.
     pending: std.ArrayList(u8) = .empty,
     /// The bytes handed to JS by the last `readResponse`; valid until the next read.
@@ -93,6 +96,37 @@ const ResponseHandler = struct {
         self.pending.appendSlice(allocator, bytes) catch {
             engine.semantic_failure = true;
         };
+    }
+
+    fn hostSize(engine: *EngineHandler) ?ghostty.size_report.Size {
+        const self: *ResponseHandler = @fieldParentPtr("engine", engine);
+        const cell = self.cell_geometry orelse return null;
+        return .{
+            .rows = engine.terminal.rows,
+            .columns = engine.terminal.cols,
+            .cell_width = cell.width,
+            .cell_height = cell.height,
+        };
+    }
+
+    fn reportSize(self: *ResponseHandler, style: ghostty.SizeReportStyle) !void {
+        if (self.cell_geometry != null) return self.engine.vt(.size_report, style);
+        // The headless grid still has rows and columns when the host supplied no pixel geometry.
+        const grid_style: ghostty.size_report.Style = switch (style) {
+            .csi_18_t => .csi_18_t,
+            .csi_19_t => .csi_19_t,
+            else => return self.engine.vt(.size_report, style),
+        };
+        const terminal = self.engine.terminal;
+        var bytes: [64]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&bytes);
+        try ghostty.size_report.encode(&writer, grid_style, .{
+            .rows = terminal.rows,
+            .columns = terminal.cols,
+            .cell_width = 0,
+            .cell_height = 0,
+        });
+        try self.pending.appendSlice(allocator, writer.buffered());
     }
 
     pub fn vt(
@@ -181,6 +215,7 @@ const ResponseHandler = struct {
             },
             // An in-process terminal has no window visibility to report.
             .device_status => if (value.request != .visibility) self.engine.vt(action, value),
+            .size_report => try self.reportSize(value),
             .color_operation => {
                 // OSC 4/5/10-19 in request order (Ghostty 332b2aef stream_handler.zig colorOperation
                 // :1204-1425). Each set or reset goes to readonly alone, so a later query reads the colour
@@ -307,6 +342,7 @@ fn initModule(js: *napigen.JsContext, exports: napigen.napi_value) napigen.Error
     try js.setNamedProperty(exports, "encodePaste", try js.createFunction(encodePaste));
     try js.setNamedProperty(exports, "encodeKey", try js.createFunction(encodeKey));
     try js.setNamedProperty(exports, "encodeMouse", try js.createFunction(encodeMouse));
+    try js.setNamedProperty(exports, "setPixelGeometry", try js.createFunction(setPixelGeometry));
     try js.setNamedProperty(exports, "resize", try js.createFunction(resizeTerm));
     try js.setNamedProperty(exports, "reset", try js.createFunction(resetTerm));
     try js.setNamedProperty(exports, "getText", try js.createFunction(getText));
@@ -365,6 +401,7 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
         },
     });
     handle.stream.handler.engine.effects.write_pty = ResponseHandler.queueEngineReply;
+    handle.stream.handler.engine.effects.size = ResponseHandler.hostSize;
     handle.cols = cols;
     handle.rows = rows;
 
@@ -503,8 +540,6 @@ const MouseInput = struct {
     y: f64,
     pixelX: ?f64,
     pixelY: ?f64,
-    cellWidth: ?f64,
-    cellHeight: ?f64,
     button: []const u8,
     action: []const u8,
     shift: bool,
@@ -531,8 +566,12 @@ fn encodeMouse(js: *napigen.JsContext, handle: *TerminalHandle, input: MouseInpu
     if (button == null and action != .motion) return jsBytes(js, &.{});
 
     const pixel_mode = terminal.flags.mouse_format == .sgr_pixels;
-    const cell_width = if (pixel_mode) input.cellWidth orelse return error.MissingMousePixelGeometry else 1;
-    const cell_height = if (pixel_mode) input.cellHeight orelse return error.MissingMousePixelGeometry else 1;
+    const cell = if (pixel_mode)
+        handle.stream.handler.cell_geometry orelse return error.MissingMousePixelGeometry
+    else
+        CellGeometry{ .width = 1, .height = 1 };
+    const cell_width: f64 = @floatFromInt(cell.width);
+    const cell_height: f64 = @floatFromInt(cell.height);
     const cols: f64 = @floatFromInt(terminal.cols);
     const rows: f64 = @floatFromInt(terminal.rows);
     const width = cols * cell_width;
@@ -589,8 +628,32 @@ fn readResponse(handle: *TerminalHandle) ?[]const u8 {
     return handler.read.items;
 }
 
-fn resizeTerm(handle: *TerminalHandle, cols: u16, rows: u16) void {
-    handle.terminal.resize(allocator, .{ .cols = cols, .rows = rows }) catch {};
+fn setPixelGeometry(handle: *TerminalHandle, width: f64, height: f64) !void {
+    for ([_]f64{ width, height }) |value| {
+        if (!std.math.isFinite(value) or value < 1 or value > std.math.maxInt(u32) or
+            @trunc(value) != value) return error.InvalidPixelGeometry;
+    }
+    try resizeWithGeometry(handle, handle.cols, handle.rows, .{
+        .width = @intFromFloat(width),
+        .height = @intFromFloat(height),
+    });
+}
+
+fn resizeTerm(handle: *TerminalHandle, cols: u16, rows: u16) !void {
+    try resizeWithGeometry(handle, cols, rows, handle.stream.handler.cell_geometry);
+}
+
+fn resizeWithGeometry(handle: *TerminalHandle, cols: u16, rows: u16, cell: ?CellGeometry) !void {
+    if (cell) |dimensions| {
+        _ = std.math.mul(u32, cols, dimensions.width) catch return error.InvalidPixelGeometry;
+        _ = std.math.mul(u32, rows, dimensions.height) catch return error.InvalidPixelGeometry;
+    }
+    try handle.terminal.resize(allocator, .{
+        .cols = cols,
+        .rows = rows,
+        .cell_size_px = if (cell) |dimensions| .{ .width = dimensions.width, .height = dimensions.height } else null,
+    });
+    handle.stream.handler.cell_geometry = cell;
     handle.cols = cols;
     handle.rows = rows;
 }
