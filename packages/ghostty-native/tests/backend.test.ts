@@ -18,6 +18,23 @@ try {
 
 // R3's existing cwd/toast journeys cannot witness semantic state, pointer state or borrowed OSC 52 data.
 describe.skipIf(nativeBuildError !== null)("Ghostty native semantic, pointer and clipboard readers", () => {
+  test("forwards Ghostty's DCS and graphics replies in feed order", () => {
+    const backend = createGhosttyNativeBackend({ cols: 24, rows: 8 })
+    const replies: string[] = []
+    const feed = (text: string) => backend.feed(new TextEncoder().encode(text))
+    backend.onResponse = (data) => replies.push(new TextDecoder().decode(data))
+    try {
+      feed("\x1b[6n\x1b[>q\x1bP$q")
+      feed("m\x1b\\")
+      expect(replies.join("")).toBe("\x1b[1;1R\x1bP>|libghostty\x1b\\\x1bP1$r0m\x1b\\")
+      replies.length = 0
+      feed("\x1b_Ga=q,i=7,f=24,s=1,v=1;AAAA\x1b\\")
+      expect(replies.join("")).toBe("\x1b_Gi=7;OK\x1b\\")
+    } finally {
+      backend.destroy()
+    }
+  })
+
   test("reads canonical mouse state and the compiled graphics capability across native lifetimes", () => {
     const backend = createGhosttyNativeBackend({ cols: 12, rows: 3 })
     const other = createGhosttyNativeBackend({ cols: 12, rows: 3 })

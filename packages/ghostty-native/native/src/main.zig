@@ -16,9 +16,8 @@ const PageList = ghostty.PageList;
 const Cell = ghostty.Cell;
 const Page = ghostty.Page;
 const Style = ghostty.Style;
-const ReadonlyHandler = ghostty.TerminalStream.Handler;
+const EngineHandler = ghostty.TerminalStream.Handler;
 const StreamAction = ghostty.StreamAction;
-const modes = ghostty.modes;
 const point = ghostty.point;
 const size = ghostty.size;
 
@@ -42,14 +41,6 @@ fn jsBytes(js: *napigen.JsContext, bytes: []const u8) !napigen.napi_value {
 
 // ─── Reply handler ──────────────────────────────────────
 
-/// Ghostty's readonly handler (`Terminal.vtStream()`) applies every state change but has no
-/// writer, so the engine's query actions are dropped. This handler keeps the readonly handler for
-/// all state changes and writes the replies Ghostty itself writes for the same actions, formatted
-/// as in Ghostty 332b2aef src/termio/stream_handler.zig (requestMode :602-618, requestModeUnknown
-/// :620-632, deviceStatusReport :838-870, queryKittyKeyboard :961-973, colorOperation queries
-/// :1335-1414, kittyColorReport queries :1455-1545). Every other query stays silent, including the
-/// size reports Ghostty answers from its window (src/termio/Termio.zig) and the answers that need
-/// app state a headless terminal lacks (DA, XTVERSION, color scheme, clipboard).
 /// The engine-emitted OSC 9;4 report (Ghostty 332b2aef src/terminal/osc.zig:199-213): a State enum remove=0, set=1,
 /// error=2, indeterminate=3, pause=4 and an optional u8 progress, stored verbatim from stream.zig:2042-2043.
 const ProgressReport = StreamAction.Value(.progress_report);
@@ -75,8 +66,9 @@ const ClipboardWrite = struct {
     payload: []const u8,
 };
 
+/// Retains the adapter's typed observations and queues Ghostty's own replies for JS.
 const ResponseHandler = struct {
-    readonly: ReadonlyHandler,
+    engine: EngineHandler,
     title: *[]const u8,
     /// The last progress report the engine emitted; null until the first one.
     progress: *?ProgressReport,
@@ -93,7 +85,14 @@ const ResponseHandler = struct {
     pub fn deinit(self: *ResponseHandler) void {
         self.pending.deinit(allocator);
         self.read.deinit(allocator);
-        self.readonly.deinit();
+        self.engine.deinit();
+    }
+
+    fn queueEngineReply(engine: *EngineHandler, bytes: []const u8) void {
+        const self: *ResponseHandler = @fieldParentPtr("engine", engine);
+        self.pending.appendSlice(allocator, bytes) catch {
+            engine.semantic_failure = true;
+        };
     }
 
     pub fn vt(
@@ -102,7 +101,7 @@ const ResponseHandler = struct {
         value: StreamAction.Value(action),
     ) void {
         self.vtFallible(action, value) catch {
-            self.readonly.semantic_failure = true;
+            self.engine.semantic_failure = true;
         };
     }
 
@@ -111,11 +110,11 @@ const ResponseHandler = struct {
         comptime action: StreamAction.Tag,
         value: StreamAction.Value(action),
     ) !void {
-        const terminal = self.readonly.terminal;
+        const terminal = self.engine.terminal;
         switch (action) {
             .semantic_prompt => {
                 // A may first move to a fresh line. Read the resulting engine state, never pre-action coordinates.
-                self.readonly.vt(action, value);
+                self.engine.vt(action, value);
                 const cursor = &terminal.screens.active.cursor;
                 switch (value.action) {
                     .fresh_line_new_prompt, .prompt_start, .new_command => {
@@ -157,22 +156,22 @@ const ResponseHandler = struct {
                     errdefer allocator.free(copy);
                     try self.clipboard_writes.append(allocator, .{ .selector = value.kind, .payload = copy });
                 }
-                self.readonly.vt(action, value);
+                self.engine.vt(action, value);
             },
             .report_pwd => try terminal.setPwd(value.url),
             .progress_report => {
-                // Record the engine's emitted report verbatim, then forward it unchanged (readonly ignores it).
+                // Record the engine's emitted report verbatim, then forward it unchanged.
                 self.progress.* = value;
-                self.readonly.vt(action, value);
+                self.engine.vt(action, value);
             },
             .show_desktop_notification => {
-                // Record the engine's emitted toast verbatim, then forward it unchanged (readonly ignores it).
+                // Record the engine's emitted toast verbatim, then forward it unchanged.
                 const title = try allocator.dupe(u8, value.title);
                 errdefer allocator.free(title);
                 const body = try allocator.dupe(u8, value.body);
                 errdefer allocator.free(body);
                 try self.toasts.append(allocator, .{ .title = title, .body = body });
-                self.readonly.vt(action, value);
+                self.engine.vt(action, value);
             },
             .window_title => {
                 // The engine validates and emits this title; never parse OSC bytes here.
@@ -180,31 +179,8 @@ const ResponseHandler = struct {
                 allocator.free(self.title.*);
                 self.title.* = title;
             },
-            .request_mode => {
-                const tag: modes.ModeTag = @bitCast(@intFromEnum(value.mode));
-                const code: u8 = if (terminal.modes.get(value.mode)) 1 else 2;
-                try self.reply("\x1B[{s}{};{}$y", .{ if (tag.ansi) "" else "?", tag.value, code });
-            },
-            .request_mode_unknown => try self.reply("\x1B[{s}{};0$y", .{ if (value.ansi) "" else "?", value.mode }),
-            .device_status => switch (value.request) {
-                .operating_status => try self.reply("\x1B[0n", .{}),
-                .cursor_position => {
-                    const cursor = terminal.screens.active.cursor;
-                    const origin = terminal.modes.get(.origin);
-                    const x = if (origin) cursor.x -| terminal.scrolling_region.left else cursor.x;
-                    const y = if (origin) cursor.y -| terminal.scrolling_region.top else cursor.y;
-                    try self.reply("\x1B[{};{}R", .{ y + 1, x + 1 });
-                },
-                .cursor_position_extended => {
-                    const cursor = terminal.screens.active.cursor;
-                    const origin = terminal.modes.get(.origin);
-                    const x = if (origin) cursor.x -| terminal.scrolling_region.left else cursor.x;
-                    const y = if (origin) cursor.y -| terminal.scrolling_region.top else cursor.y;
-                    try self.reply("\x1B[?{};{};1R", .{ y + 1, x + 1 });
-                },
-                .color_scheme, .visibility => {},
-            },
-            .kitty_keyboard_query => try self.reply("\x1b[?{}u", .{terminal.screens.active.kitty_keyboard.current().int()}),
+            // An in-process terminal has no window visibility to report.
+            .device_status => if (value.request != .visibility) self.engine.vt(action, value),
             .color_operation => {
                 // OSC 4/5/10-19 in request order (Ghostty 332b2aef stream_handler.zig colorOperation
                 // :1204-1425). Each set or reset goes to readonly alone, so a later query reads the colour
@@ -248,7 +224,7 @@ const ResponseHandler = struct {
                         var one: @TypeOf(value.requests) = .{};
                         defer one.deinit(allocator);
                         try one.append(allocator, request.*);
-                        self.readonly.vt(.color_operation, .{ .op = value.op, .requests = one, .terminator = value.terminator });
+                        self.engine.vt(.color_operation, .{ .op = value.op, .requests = one, .terminator = value.terminator });
                     },
                 };
             },
@@ -281,7 +257,7 @@ const ResponseHandler = struct {
                     },
                     else => {
                         var one = [_]@TypeOf(item){item};
-                        self.readonly.vt(.kitty_color_report, .{
+                        self.engine.vt(.kitty_color_report, .{
                             .list = .{ .items = &one, .capacity = one.len, .pointer_stability = .{} },
                             .terminator = value.terminator,
                         });
@@ -289,7 +265,7 @@ const ResponseHandler = struct {
                 };
                 if (wrote) try self.reply("{s}", .{value.terminator.string()});
             },
-            else => self.readonly.vt(action, value),
+            else => self.engine.vt(action, value),
         }
     }
 
@@ -378,7 +354,7 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
     handle.stream = .init(.{
         .allocator = allocator,
         .handler = .{
-            .readonly = handle.terminal.vtHandler(),
+            .engine = handle.terminal.vtHandler(),
             .title = &handle.title,
             .progress = &handle.progress,
             .toasts = &handle.toasts,
@@ -387,6 +363,7 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
             .paste_selector = &handle.paste_selector,
         },
     });
+    handle.stream.handler.engine.effects.write_pty = ResponseHandler.queueEngineReply;
     handle.cols = cols;
     handle.rows = rows;
 
