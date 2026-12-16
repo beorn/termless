@@ -225,10 +225,9 @@ export function createVt100RustBackend(
   function init(options: TerminalOptions): void {
     const mod = ensureNative()
 
+    term = new mod.Vt100RustTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
     cols = options.cols
     rows = options.rows
-
-    term = new mod.Vt100RustTerminal(cols, rows, options.scrollbackLimit ?? 1000)
   }
 
   // Eagerly init if opts provided
@@ -357,7 +356,7 @@ export function createVt100RustBackend(
 
   const capabilities: TerminalCapabilities = {
     name: "vt100-rust",
-    version: "0.16.2",
+    version: "0.18.1",
     truecolor: true,
     kittyKeyboard: false,
     kittyGraphics: false,
@@ -378,7 +377,7 @@ export function createVt100RustBackend(
   // The TS side is already wired — it calls readResponse() after each feed().
 
   /**
-   * vt100 0.16.2 stores one effective protocol and one encoding (screen.rs:683-700), so the stored pair is exact.
+   * vt100 stores one effective protocol and one encoding, so the stored pair is exact.
    * It cannot store 1015/1016; those leave the previous encoding, which is reported as stored, never relabelled.
    */
   function encodeMouse(event: MouseEvent): Uint8Array | null {

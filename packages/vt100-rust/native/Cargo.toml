@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 base64 = "=0.22.1"
 napi = { version = "3", features = ["napi8"] }
 napi-derive = "3"
-vt100 = "=0.16.2"
+vt100 = "=0.18.1"
 
 [build-dependencies]
 napi-build = "2"

@@ -2,6 +2,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use std::collections::BTreeMap;
+use std::num::NonZeroU16;
 use std::sync::Mutex;
 
 #[derive(Default)]
@@ -227,17 +228,17 @@ pub struct Vt100RustTerminal {
 #[napi]
 impl Vt100RustTerminal {
     #[napi(constructor)]
-    pub fn new(cols: u32, rows: u32, scrollback_limit: Option<u32>) -> Self {
+    pub fn new(cols: u32, rows: u32, scrollback_limit: Option<u32>) -> Result<Self> {
         let scrollback = scrollback_limit.unwrap_or(1000) as usize;
-        let r = rows as u16;
-        let c = cols as u16;
-
-        let parser =
-            vt100::Parser::new_with_callbacks(r, c, scrollback, TerminalCallbacks::default());
-
-        Vt100RustTerminal {
+        let parser = vt100::Parser::new_with_callbacks(
+            dimension(rows, "rows")?,
+            dimension(cols, "columns")?,
+            scrollback,
+            TerminalCallbacks::default(),
+        );
+        Ok(Vt100RustTerminal {
             parser: Mutex::new(parser),
-        }
+        })
     }
 
     #[napi]
@@ -256,7 +257,7 @@ impl Vt100RustTerminal {
             .parser
             .lock()
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
-        parser.screen_mut().set_size(rows as u16, cols as u16);
+        parser.set_size(dimension(rows, "rows")?, dimension(cols, "columns")?);
         Ok(())
     }
 
@@ -279,14 +280,14 @@ impl Vt100RustTerminal {
             .lock()
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
         Ok(read_buffer(parser.screen_mut(), |screen, history| {
-            let (rows, cols) = screen.size();
+            let (rows, cols) = screen_size(screen);
             let mut lines = Vec::new();
             for row in 0..history + usize::from(rows) {
                 let screen_row = select_buffer_row(screen, history, row);
                 let mut line = String::new();
                 for col in 0..cols {
                     let contents = screen.cell(screen_row, col).map(|cell| cell.contents());
-                    match contents.as_deref() {
+                    match contents {
                         None | Some("") => line.push(' '),
                         Some(text) => line.push_str(text),
                     }
@@ -310,7 +311,7 @@ impl Vt100RustTerminal {
             .lock()
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
         Ok(read_buffer(parser.screen_mut(), |screen, history| {
-            let (rows, cols) = screen.size();
+            let (rows, cols) = screen_size(screen);
             let total = history + usize::from(rows);
             let mut parts = Vec::new();
             for row in start_row.max(0)..=end_row.min(total as i32 - 1) {
@@ -324,7 +325,7 @@ impl Vt100RustTerminal {
                 let mut text = String::new();
                 for col in col_start..col_end.min(cols) {
                     let contents = screen.cell(screen_row, col).map(|cell| cell.contents());
-                    match contents.as_deref() {
+                    match contents {
                         None | Some("") => text.push(' '),
                         Some(contents) => text.push_str(contents),
                     }
@@ -342,7 +343,7 @@ impl Vt100RustTerminal {
             .lock()
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
         Ok(read_buffer(parser.screen_mut(), |screen, history| {
-            let (rows, cols) = screen.size();
+            let (rows, cols) = screen_size(screen);
             if row < 0
                 || row as usize >= history + usize::from(rows)
                 || col < 0
@@ -365,7 +366,7 @@ impl Vt100RustTerminal {
             .lock()
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
         Ok(read_buffer(parser.screen_mut(), |screen, history| {
-            let (rows, cols) = screen.size();
+            let (rows, cols) = screen_size(screen);
             if row < 0 || row as usize >= history + usize::from(rows) {
                 return (0..cols).map(|_| empty_cell()).collect();
             }
@@ -529,7 +530,7 @@ impl Vt100RustTerminal {
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
         let offset = parser.screen().scrollback();
         Ok(read_buffer(parser.screen_mut(), |screen, history| {
-            let (rows, _) = screen.size();
+            let (rows, _) = screen_size(screen);
             NapiScrollback {
                 viewport_offset: (history - offset) as i32,
                 total_lines: (history + usize::from(rows)) as u32,
@@ -555,6 +556,18 @@ impl Vt100RustTerminal {
 // ===============================================================
 // Helpers
 // ===============================================================
+
+fn dimension(value: u32, name: &str) -> Result<NonZeroU16> {
+    u16::try_from(value)
+        .ok()
+        .and_then(NonZeroU16::new)
+        .ok_or_else(|| Error::from_reason(format!("vt100 {name} must be 1..=65535, got {value}")))
+}
+
+fn screen_size(screen: &vt100::Screen) -> (u16, u16) {
+    let (rows, cols) = screen.size();
+    (rows.get(), cols.get())
+}
 
 /// Inspect retained product rows under the parser lock, then restore the caller's view.
 fn read_buffer<T>(

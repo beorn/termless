@@ -303,6 +303,23 @@ describe.skipIf(nativeBuildError !== null)(
       }
     })
 
+    test("refuses dimensions outside the parser range without changing the running terminal", () => {
+      const backend = createVt100RustBackend({ cols: 20, rows: 4 })
+      try {
+        backend.feed(Buffer.from("retained"))
+        expect(() => backend.init({ cols: 65_537, rows: 4 })).toThrow("vt100 columns must be 1..=65535")
+        expect(() => backend.resize(20, 0)).toThrow("vt100 rows must be 1..=65535")
+        expect(backend.getText()).toContain("retained")
+        expect(backend.getRows()).toHaveLength(4)
+        expect(backend.getRows()[0]).toHaveLength(20)
+        backend.resize(24, 6)
+        expect(backend.getRows()).toHaveLength(6)
+        expect(backend.getRows()[0]).toHaveLength(24)
+      } finally {
+        backend.destroy()
+      }
+    })
+
     test("resize updates reader extents without hiding retained history and reset clears history and viewport", () => {
       const backend = createVt100RustBackend({ cols: 20, rows: 4, scrollbackLimit: 40 })
       const lines = numberedLines(12)

@@ -151,9 +151,9 @@
     "vt100-rust": {
       "package": "@termless/vt100-rust",
       "rendering": "parser-only",
-      "$comment": "Rendering: https://docs.rs/vt100/0.16.2/vt100/ (extracted parser and in-memory screen)",
+      "$comment": "Rendering: https://docs.rs/vt100/0.18.1/vt100/ (extracted parser and in-memory screen)",
       "upstream": "crate:vt100",
-      "upstreamVersion": "0.16.2",
+      "upstreamVersion": "0.18.1",
       "type": "native",
       "default": false,
       "requiresBuild": "Rust toolchain (cargo build --release)",
