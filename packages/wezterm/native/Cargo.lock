@@ -2106,6 +2106,7 @@ name = "termless-wezterm-native"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "log",
  "napi",
  "napi-build",
  "napi-derive",

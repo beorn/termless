@@ -15,6 +15,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 anyhow = "1"
+log = { version = "0.4", features = ["std", "alloc"] }
 napi = { version = "3", features = ["napi8"] }
 napi-derive = "3"
 tattoy-wezterm-term = { version = "=0.1.0-fork.5", path = "vendor/tattoy-wezterm-term" }

@@ -70,6 +70,25 @@ function feedText(backend: TerminalBackend, text: string): void {
   backend.feed(new TextEncoder().encode(text))
 }
 
+describeNative("alacritty unhandled-sequence report (#45555)", () => {
+  test("carries the OSC codes vte's own parser leaves unhandled, and none for a handled OSC", () => {
+    const backend = createBackend()
+    const read = () => backend.getUnhandledSequences?.() ?? []
+    feedText(backend, "\x1b]2;handled title\x07")
+    expect(read(), "a handled OSC 2 adds nothing").toEqual([])
+    // OSC 22 is handled by vte as a cursor-shape request (its own diagnostic, not the unhandled line).
+    for (const code of ["176", "555", "666", "710", "3008"]) feedText(backend, `\x1b]${code};payload\x07`)
+    expect(read()).toEqual([
+      { kind: "osc", code: "176" },
+      { kind: "osc", code: "555" },
+      { kind: "osc", code: "666" },
+      { kind: "osc", code: "710" },
+      { kind: "osc", code: "3008" },
+    ])
+    backend.destroy()
+  })
+})
+
 describeNative("alacritty accepted clipboard callbacks", () => {
   test("records accepted writes and answers reads in stream order with the engine formatter", () => {
     const backend = createBackend()

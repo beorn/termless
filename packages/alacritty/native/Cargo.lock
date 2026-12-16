@@ -569,6 +569,7 @@ name = "termless-alacritty-native"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "log",
  "napi",
  "napi-build",
  "napi-derive",

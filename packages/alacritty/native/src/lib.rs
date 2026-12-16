@@ -4,9 +4,11 @@
 //! Each AlacrittyTerminal instance owns a `Term<EventProxy>` and processes
 //! VT sequences synchronously.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
+use std::sync::Once;
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::grid::Dimensions;
@@ -109,6 +111,65 @@ impl EventListener for EventProxy {
             _ => {}
         }
     }
+}
+
+// ─── Unhandled-sequence reports ──────────────────────────
+
+/// One sequence the engine's own parser reported as unhandled (vte logs it at debug level).
+#[napi(object)]
+pub struct JsUnhandledSequence {
+    pub kind: String,
+    pub code: String,
+}
+
+thread_local! {
+    /// The entries the logger collects during one feed() call; None when no feed is running on this thread.
+    static CAPTURE: RefCell<Option<Vec<JsUnhandledSequence>>> = const { RefCell::new(None) };
+}
+
+/// Collects vte's own `[unhandled osc_dispatch]` debug record. alacritty_terminal hands every OSC it does not
+/// implement to vte's Performer, which logs the raw parameters; this reads the first parameter as the code.
+struct UnhandledLog;
+
+impl log::Log for UnhandledLog {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Debug
+    }
+
+    fn log(&self, record: &log::Record) {
+        if record.level() != log::Level::Debug {
+            return;
+        }
+        let Some(code) = parse_unhandled_osc(&record.args().to_string()) else {
+            return;
+        };
+        CAPTURE.with(|slot| {
+            if let Some(sink) = slot.borrow_mut().as_mut() {
+                sink.push(JsUnhandledSequence { kind: "osc".to_string(), code });
+            }
+        });
+    }
+
+    fn flush(&self) {}
+}
+
+static LOGGER: Once = Once::new();
+
+/// Install the collector once per module. The CDylib has its own `log` instance, so no host logger is replaced.
+fn install_unhandled_logger() {
+    LOGGER.call_once(|| {
+        if log::set_boxed_logger(Box::new(UnhandledLog)).is_ok() {
+            log::set_max_level(log::LevelFilter::Debug);
+        }
+    });
+}
+
+/// `[unhandled osc_dispatch]: [['7','1','0'],[],] at line 1341` -> "710".
+fn parse_unhandled_osc(message: &str) -> Option<String> {
+    let rest = message.strip_prefix("[unhandled osc_dispatch]: [[")?;
+    let end = rest.find(']')?;
+    let code: String = rest[..end].chars().filter(|ch| ch.is_ascii_digit()).collect();
+    (!code.is_empty()).then_some(code)
 }
 
 /// The text area of `cols` x `rows` cells at the declared cell size, or None when none is declared (the backend's
@@ -321,6 +382,7 @@ pub struct AlacrittyTerminal {
     cell_width: Option<u32>,
     cell_height: Option<u32>,
     osc52: Osc52,
+    unhandled: Vec<JsUnhandledSequence>,
 }
 
 #[napi]
@@ -333,6 +395,7 @@ impl AlacrittyTerminal {
         cell_width: Option<u32>,
         cell_height: Option<u32>,
     ) -> Result<Self> {
+        install_unhandled_logger();
         let window = declared_window(cols, rows, cell_width, cell_height)?;
         let proxy = EventProxy::new();
         if let Ok(mut slot) = proxy.window.lock() {
@@ -360,12 +423,15 @@ impl AlacrittyTerminal {
             cell_width,
             cell_height,
             osc52,
+            unhandled: Vec::new(),
         })
     }
 
     /// Feed raw bytes (VT sequences) into the terminal.
     #[napi]
     pub fn feed(&mut self, data: Buffer) {
+        install_unhandled_logger();
+        CAPTURE.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
         if let Some(ref mut term) = self.term {
             for byte in data.as_ref() {
                 self.processor.advance(term, &[*byte]);
@@ -410,6 +476,8 @@ impl AlacrittyTerminal {
                 }
             }
         }
+        let collected = CAPTURE.with(|slot| slot.borrow_mut().take()).unwrap_or_default();
+        self.unhandled.extend(collected);
     }
 
     /// Resize the terminal grid. The declared cell size stays, so the text area follows; a text area the engine
@@ -712,6 +780,15 @@ impl AlacrittyTerminal {
     #[napi]
     pub fn get_clipboard_control(&self) -> String {
         format!("osc52={:?}", self.osc52)
+    }
+
+    /// Every OSC the engine's own parser reported unhandled, in feed order.
+    #[napi]
+    pub fn get_unhandled_sequences(&self) -> Vec<JsUnhandledSequence> {
+        self.unhandled
+            .iter()
+            .map(|entry| JsUnhandledSequence { kind: entry.kind.clone(), code: entry.code.clone() })
+            .collect()
     }
 
     #[napi]

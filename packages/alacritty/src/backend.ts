@@ -73,6 +73,7 @@ interface NativeAlacrittyTerminal {
   getTitle(): string
   getClipboardWrites(): { selector: string; text: string }[]
   getClipboardControl(): string
+  getUnhandledSequences(): { kind: "osc" | "csi"; code: string }[]
   getScrollback(): [number, number, number] // [viewportOffset, totalLines, screenLines]
   scrollViewport(delta: number): void
   destroy(): void
@@ -276,6 +277,10 @@ export function createAlacrittyBackend(
     return ensureTerm().getTitle()
   }
 
+  function getUnhandledSequences(): readonly { readonly kind: "osc" | "csi"; readonly code: string }[] {
+    return ensureTerm().getUnhandledSequences()
+  }
+
   function getScrollback(): ScrollbackState {
     const [relativeOffset, totalLines, screenLines] = ensureTerm().getScrollback()
     const viewportTop = totalLines - screenLines - relativeOffset
@@ -360,6 +365,7 @@ export function createAlacrittyBackend(
     getMode,
     getTitle,
     getClipboardState,
+    getUnhandledSequences,
     getScrollback,
     scrollViewport,
     encodeKey: encodeKeyToAnsi,

@@ -106,6 +106,7 @@ interface WeztermTerminal {
   getMode(mode: string): boolean | null
   getTitle(): string
   getIconLabel(): string
+  getUnhandledSequences(): { kind: "osc" | "csi"; code: string }[]
   /** Every engine-emitted OSC 9/777 toast since construction, in order; title null where the engine sets none. */
   getToasts(): { title: string | null; body: string }[]
   getProgress(): { state: number; value: number | null }
@@ -378,6 +379,10 @@ export function createWeztermBackend(
     return t.getToasts().map((toast) => ({ title: toast.title, body: toast.body }))
   }
 
+  function getUnhandledSequences(): readonly { readonly kind: "osc" | "csi"; readonly code: string }[] {
+    return ensureTerm().getUnhandledSequences()
+  }
+
   function encodeKey(key: KeyDescriptor): Uint8Array {
     const t = ensureTerm()
     // N-API replaces lone UTF-16 surrogates before Rust validates the scalar.
@@ -556,6 +561,7 @@ export function createWeztermBackend(
     getTitle,
     getIconLabel: () => ensureTerm().getIconLabel(),
     getToasts,
+    getUnhandledSequences,
     getProgress,
     getCwd,
     getScrollback,

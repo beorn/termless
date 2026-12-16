@@ -33,6 +33,22 @@ describe.skipIf(nativeBuildError !== null)(
   () => {
     let backend: ReturnType<typeof createWeztermBackend>
 
+    test("carries the OSC codes the engine's parser leaves unhandled, and none for a handled OSC (#45555)", () => {
+      const read = () => backend.getUnhandledSequences?.() ?? []
+      backend.feed(encode("\x1b]2;handled title\x07"))
+      expect(read(), "a handled OSC 2 adds nothing").toEqual([])
+      // OSC 777 is handled by this engine as an rxvt notify, so it is not part of the unhandled report.
+      for (const code of ["22", "176", "555", "666", "710", "3008"]) backend.feed(encode(`\x1b]${code};payload\x07`))
+      expect(read()).toEqual([
+        { kind: "osc", code: "22" },
+        { kind: "osc", code: "176" },
+        { kind: "osc", code: "555" },
+        { kind: "osc", code: "666" },
+        { kind: "osc", code: "710" },
+        { kind: "osc", code: "3008" },
+      ])
+    })
+
     // Existing URI/blink tests never observe the distinct stored SGR 58/59 color.
     test("preserves indexed, truecolor and reset underline colors through the cell ABI", () => {
       backend.feed(encode("\x1b[4;38;5;5mC\x1b[58;5;5mI\x1b[58;2;255;0;128mR\x1b[59mD\x1b[0m"))

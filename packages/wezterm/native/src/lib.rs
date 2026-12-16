@@ -1,7 +1,8 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use std::io::Write;
-use std::sync::{Arc, Condvar, Mutex};
+use std::cell::RefCell;
+use std::sync::{Arc, Condvar, Mutex, Once};
 use std::time::Duration;
 use tattoy_wezterm_surface::{CursorShape, CursorVisibility};
 use tattoy_wezterm_term::{
@@ -84,6 +85,12 @@ impl TerminalConfiguration for HeadlessConfig {
 
     fn color_palette(&self) -> ColorPalette {
         ColorPalette::default()
+    }
+
+    /// The engine's own report of an OSC it does not implement is a log record; turn it on so the bridge can
+    /// collect it for the adapter's getUnhandledSequences().
+    fn log_unknown_escape_sequences(&self) -> bool {
+        true
     }
 }
 
@@ -231,6 +238,62 @@ pub struct WeztermTerminal {
     cell_height: usize,
     titles: TitleObserver,
     clipboard: ClipboardObserver,
+    unhandled: Vec<JsUnhandledSequence>,
+}
+
+/// One sequence the engine's own parser reported unhandled.
+#[napi(object)]
+pub struct JsUnhandledSequence {
+    pub kind: String,
+    pub code: String,
+}
+
+thread_local! {
+    /// The entries the logger collects during one feed() call; None when no feed is running on this thread.
+    static CAPTURE: RefCell<Option<Vec<JsUnhandledSequence>>> = const { RefCell::new(None) };
+}
+
+/// Collects the engine's own `Unhandled OSC <code> <params>` warning (performer.rs, osc_dispatch).
+struct UnhandledLog;
+
+impl log::Log for UnhandledLog {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record) {
+        if record.level() != log::Level::Warn {
+            return;
+        }
+        let Some(code) = parse_unhandled_osc(&record.args().to_string()) else {
+            return;
+        };
+        CAPTURE.with(|slot| {
+            if let Some(sink) = slot.borrow_mut().as_mut() {
+                sink.push(JsUnhandledSequence { kind: "osc".to_string(), code });
+            }
+        });
+    }
+
+    fn flush(&self) {}
+}
+
+static LOGGER: Once = Once::new();
+
+/// Install the collector once per module. The CDylib has its own `log` instance, so no host logger is replaced.
+fn install_unhandled_logger() {
+    LOGGER.call_once(|| {
+        if log::set_boxed_logger(Box::new(UnhandledLog)).is_ok() {
+            log::set_max_level(log::LevelFilter::Warn);
+        }
+    });
+}
+
+/// `Unhandled OSC  710 payload` -> "710" (the engine writes a space before every parameter).
+fn parse_unhandled_osc(message: &str) -> Option<String> {
+    let rest = message.strip_prefix("Unhandled OSC ")?.trim_start();
+    let code: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+    (!code.is_empty()).then_some(code)
 }
 
 /// wezterm-term reads pixel_width/pixel_height as the text area: CSI 14 t and XTSMGRAPHICS report them as-is, CSI 16 t
@@ -255,6 +318,7 @@ impl WeztermTerminal {
         cell_width: Option<u32>,
         cell_height: Option<u32>,
     ) -> Self {
+        install_unhandled_logger();
         let scrollback = scrollback_limit.unwrap_or(1000) as usize;
         let cols = cols as usize;
         let rows = rows as usize;
@@ -285,6 +349,7 @@ impl WeztermTerminal {
             cell_height,
             titles,
             clipboard,
+            unhandled: Vec::new(),
         }
     }
 
@@ -332,10 +397,14 @@ impl WeztermTerminal {
 
     #[napi]
     pub fn feed(&mut self, data: Buffer) -> Result<()> {
+        install_unhandled_logger();
+        CAPTURE.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
         let bytes = data.as_ref();
         self.term.advance_bytes(bytes);
-        self.sync_responses()?;
-        Ok(())
+        let outcome = self.sync_responses();
+        let collected = CAPTURE.with(|slot| slot.borrow_mut().take()).unwrap_or_default();
+        self.unhandled.extend(collected);
+        outcome
     }
 
     /// Encode one named key or Unicode scalar using this terminal's current modes.
@@ -771,6 +840,15 @@ impl WeztermTerminal {
             .lock()
             .map_err(|_| Error::from_reason("wezterm title observer mutex poisoned"))?;
         Ok(state.window.clone())
+    }
+
+    /// Every OSC the engine's own parser reported unhandled, in feed order.
+    #[napi]
+    pub fn get_unhandled_sequences(&self) -> Vec<JsUnhandledSequence> {
+        self.unhandled
+            .iter()
+            .map(|entry| JsUnhandledSequence { kind: entry.kind.clone(), code: entry.code.clone() })
+            .collect()
     }
 
     /// A copy of every stored toast, in order.
