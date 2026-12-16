@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
-import { dirname, join, relative, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim()
@@ -24,8 +24,8 @@ const termlessRepo = realpathSync(resolve(packageDir, "../.."))
 const binaryPath = realpathSync(binaryArg)
 const sourceDir = realpathSync(sourceArg)
 if (dirname(binaryPath) !== packageDir) throw new Error(`Addon is outside ghostty-native package: ${binaryPath}`)
-if (sourceDir !== realpathSync(join(packageDir, "native", ".ghostty-src"))) {
-  throw new Error(`Unexpected Ghostty source checkout: ${sourceDir}`)
+if (sourceDir !== realpathSync(join(packageDir, "native", ".ghostty-source"))) {
+  throw new Error(`Unexpected Ghostty source path: ${sourceDir}`)
 }
 
 const dirtyWrapper = git(
@@ -33,32 +33,36 @@ const dirtyWrapper = git(
   "status",
   "--porcelain",
   "--",
-  "packages/ghostty-native/native/build.zig",
-  "packages/ghostty-native/native/build.zig.zon",
-  "packages/ghostty-native/native/src",
-  "packages/ghostty-native/build/build.sh",
-  "packages/ghostty-native/build/write-receipt.ts",
+  "flake.nix",
+  "flake.lock",
+  "packages/ghostty-native/native",
+  "packages/ghostty-native/build",
 )
 if (dirtyWrapper) throw new Error(`Cannot attest uncommitted Ghostty addon inputs:\n${dirtyWrapper}`)
-const dirtyEngine = git(sourceDir, "status", "--porcelain")
-if (dirtyEngine) throw new Error(`Cannot attest modified Ghostty source:\n${dirtyEngine}`)
 
-const sourceCommit = git(sourceDir, "rev-parse", "HEAD")
-const tag = git(sourceDir, "describe", "--tags", "--exact-match")
-const engineVersion = /^vt-(\d+\.\d+\.\d+)$/.exec(tag)?.[1]
-if (!engineVersion) throw new Error(`Ghostty source has no stable libghostty-vt release tag: ${tag}`)
+const pin = JSON.parse(readFileSync(join(packageDir, "native", "source-pin.json"), "utf8"))
+const { rev: sourceCommit, version: engineVersion, hash: expectedSourceHash } = pin
+if (!/^[a-f0-9]{40}$/.test(sourceCommit) || !/^\d+\.\d+\.\d+$/.test(engineVersion)) {
+  throw new Error("Ghostty source pin must name a commit and a stable libghostty-vt version")
+}
+const sourceNarHash = execFileSync("nix", ["hash", "path", "--sri", sourceDir], { encoding: "utf8" }).trim()
+if (sourceNarHash !== expectedSourceHash) {
+  throw new Error(`Ghostty source hash mismatch at ${sourceDir}: expected ${expectedSourceHash}, got ${sourceNarHash}`)
+}
+const tag = `vt-${engineVersion}`
 const wrapperSourceCommit = git(termlessRepo, "rev-parse", "HEAD")
 const nativeTreeOid = git(termlessRepo, "rev-parse", "HEAD:packages/ghostty-native/native")
 const lockSha256 = sha256(readFileSync(join(sourceDir, "flake.lock")))
 const buildZonSha256 = sha256(readFileSync(join(packageDir, "native", "build.zig.zon")))
 const toolchain = `zig ${zigVersion}`
 const buildHash = sha256(
-  JSON.stringify({ sourceCommit, wrapperSourceCommit, nativeTreeOid, lockSha256, buildZonSha256, toolchain }),
+  JSON.stringify({ sourceCommit, sourceNarHash, wrapperSourceCommit, nativeTreeOid, lockSha256, buildZonSha256, toolchain }),
 )
 const receipt = {
   sha256: sha256(readFileSync(binaryPath)),
   engineVersion,
   sourceCommit,
+  sourceNarHash,
   buildHash,
   toolchain,
   lockSha256,

@@ -16,9 +16,16 @@
         pkgs = import nixpkgs {
           inherit system;
         };
+        ghosttyVt = builtins.fromJSON (builtins.readFile ./packages/ghostty-native/native/source-pin.json);
       in
       {
         packages = {
+          ghostty-vt-source = pkgs.fetchFromGitHub {
+            owner = "ghostty-org";
+            repo = "ghostty";
+            inherit (ghosttyVt) rev hash;
+          };
+
           # Release normalization tools from this repository's flake.lock.
           # nix shell .#native-tools --command bun run --cwd packages/alacritty build:native
           native-tools = pkgs.symlinkJoin {

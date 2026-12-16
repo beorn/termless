@@ -4,6 +4,12 @@ const translate_c = @import("translate_c");
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const source = try std.json.parseFromSlice(
+        struct { version: []const u8, rev: []const u8, hash: []const u8 },
+        b.allocator,
+        @embedFile("source-pin.json"),
+        .{},
+    );
 
     // Create the root module for our N-API library
     const root_module = b.createModule(.{
@@ -37,7 +43,7 @@ pub fn build(b: *std.Build) !void {
     // This compiles ghostty's terminal code directly into our library (no separate
     // libghostty-vt shared library needed). Uses ghostty's own build system which
     // handles all dependencies (unicode tables, SIMD, etc.).
-    if (b.lazyDependency("ghostty", .{})) |ghostty_dep| {
+    if (b.lazyDependency("ghostty", .{ .@"lib-version-string" = source.value.version })) |ghostty_dep| {
         const ghostty_module = ghostty_dep.module("ghostty-vt");
         root_module.addImport("ghostty", ghostty_module);
         // Read the very same generated options module as the library, without selecting or overriding its flags.

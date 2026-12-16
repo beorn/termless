@@ -3,6 +3,8 @@
 native/zig-out/
 native/.zig-cache/
 native/zig-cache/
+native/zig-pkg/
 
-# Ghostty source (cloned by build script)
+# Ghostty source
 native/.ghostty-src/
+native/.ghostty-source

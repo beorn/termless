@@ -6,6 +6,7 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "source-pin.json",
         "src",
     },
 
@@ -18,14 +19,13 @@
 
         // Ghostty's translate_c wrapper (Zig 0.17 removed @cImport)
         .translate_c = .{
-            .path = ".ghostty-src/pkg/translate-c",
+            .path = ".ghostty-source/pkg/translate-c",
         },
 
         // ghostty — terminal emulation core (Zig module)
-        // Uses local path to the cloned ghostty source. The build script
-        // (build/build.sh) clones ghostty into .ghostty-src/ before building.
+        // The build script links .ghostty-source to the flake's fixed-output source.
         .ghostty = .{
-            .path = ".ghostty-src",
+            .path = ".ghostty-source",
             .lazy = true,
         },
     },
