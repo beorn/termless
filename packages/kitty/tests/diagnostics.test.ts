@@ -6,12 +6,10 @@
  * @testonly none
  */
 import { describe, expect, test } from "vitest"
-import { DIAGNOSTIC_VERSION, unhandledFromDiagnostic, type DiagnosticWording } from "../src/diagnostics.ts"
+import { DIAGNOSTIC_VERSION, unhandledFromDiagnostic } from "../src/diagnostics.ts"
 
-const wording = (): DiagnosticWording => ({ checked: false })
 const osc = (...codes: string[]) => codes.map((code) => ({ kind: "osc" as const, code }))
-const read = (message: string, state: DiagnosticWording = wording()) =>
-  unhandledFromDiagnostic(DIAGNOSTIC_VERSION, message, state)
+const read = (message: string) => unhandledFromDiagnostic(DIAGNOSTIC_VERSION, message)
 
 describe("kitty's native diagnostic wording", () => {
   test("reads the single-code shapes", () => {
@@ -33,31 +31,25 @@ describe("kitty's native diagnostic wording", () => {
     expect(read("Unknown CSI ( sequence with start and end modifiers: '\0' '2'")).toEqual([{ kind: "csi", code: "2(" }])
   })
 
-  test("reports no code when any part of the parameter is not digits, and says so once", () => {
+  test("throws every time any part of the parameter is not digits", () => {
     for (const message of [
       "Unknown OSC escape code: 1a0",
       "Unknown OSC escape code: 10x",
       "Ignoring OSC 52x, unsupported",
       "Ignoring OSC 5/x, unsupported",
     ]) {
-      const state = wording()
-      expect(() => read(message, state), message).toThrow(/wording changed/u)
-      expect(state.checked, "the guard fires once").toBe(true)
-      // The same unreadable row a second time is ignored rather than throwing again.
-      expect(read(message, state)).toEqual([])
+      // The same unreadable row throws on every read: a later measurement never sees a list that looks complete.
+      expect(() => read(message), message).toThrow(/wording changed/u)
+      expect(() => read(message), message).toThrow(/wording changed/u)
     }
   })
 
-  test("throws once when kitty's wording changes, then stays quiet", () => {
-    const state = wording()
+  test("throws every time kitty's wording changes", () => {
     // A wording that keeps the known opening but no longer parses: "Ignoring OSC codes 633, …".
-    expect(() => read("Ignoring OSC codes 633, new wording", state)).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
-    expect(state.checked).toBe(true)
-    expect(read("Ignoring OSC codes 633, new wording", state)).toEqual([])
-    // A version we are not pinned to decides nothing, and does not touch the guard.
-    const other = wording()
-    expect(read("Some unrelated native warning", other)).toEqual([])
-    expect(unhandledFromDiagnostic("0.49.2", "Ignore anything", other)).toEqual([])
-    expect(other.checked).toBe(false)
+    expect(() => read("Ignoring OSC codes 633, new wording")).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
+    expect(() => read("Ignoring OSC codes 633, new wording")).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
+    // A version we are not pinned to decides nothing.
+    expect(read("Some unrelated native warning")).toEqual([])
+    expect(unhandledFromDiagnostic("0.49.2", "Ignore anything")).toEqual([])
   })
 })

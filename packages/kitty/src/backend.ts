@@ -46,7 +46,7 @@ import type {
 import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
 import { isNamedKey } from "../../../src/terminal/key-mapping.ts"
 import { adapterDeclaration } from "./adapter-sources.ts"
-import { unhandledFromDiagnostics, type DiagnosticWording } from "./diagnostics.ts"
+import { unhandledFromDiagnostics } from "./diagnostics.ts"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -332,8 +332,6 @@ export function createKittyBackend(
   let observedUnreproduced: string[] = []
   let observedPrompts: BridgePrompt[] = []
   const warnings: EmulatorWarning[] = []
-  // The native error-wording guard (#45555): the first diagnostic we cannot read throws once, loudly.
-  const diagnosticWording: DiagnosticWording = { checked: false }
   let kittyConfigDir: string | null = null
 
   function ensureKittyConfigDir(): string {
@@ -758,7 +756,7 @@ export function createKittyBackend(
     getOsc777Payloads: () => [...(ensureSnapshot().osc777Payloads ?? [])],
     getUnhandledSequences: () => {
       // Native 0.51.1 diagnostics only: never reconstruct a sequence from fed input.
-      return unhandledFromDiagnostics(ensureSnapshot().parserErrors ?? [], diagnosticWording)
+      return unhandledFromDiagnostics(ensureSnapshot().parserErrors ?? [])
     },
     getProgress: () => {
       const progress = ensureSnapshot().progress
