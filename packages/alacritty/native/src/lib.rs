@@ -5,10 +5,11 @@
 //! VT sequences synchronously.
 
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::PoisonError;
 use std::sync::Once;
+use std::sync::PoisonError;
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::grid::Dimensions;
@@ -143,9 +144,17 @@ impl log::Log for UnhandledLog {
         let Some(code) = parse_unhandled_osc(&record.args().to_string()) else {
             return;
         };
+        // vte calls its unhandled() from inside the arms for these codes too (a bad parameter, say OSC 10;notacolor),
+        // and a code the engine dispatches is not unknown to it. Only a code outside every arm may be reported (#45555).
+        if is_handled_osc(&code) {
+            return;
+        }
         CAPTURE.with(|slot| {
             if let Some(sink) = slot.borrow_mut().as_mut() {
-                sink.push(JsUnhandledSequence { kind: "osc".to_string(), code });
+                sink.push(JsUnhandledSequence {
+                    kind: "osc".to_string(),
+                    code,
+                });
             }
         });
     }
@@ -155,20 +164,73 @@ impl log::Log for UnhandledLog {
 
 static LOGGER: Once = Once::new();
 
+/// 0 until the logger has been tried, 1 when it was installed and collected its canary, 2 when either failed.
+static CANARY: AtomicU8 = AtomicU8::new(0);
+
+/// The codes vte's `osc_dispatch` has an arm for (vte 0.15.0 ansi.rs 1362-1509). A bad parameter inside one of these
+/// arms still calls `unhandled()`, so the code alone cannot say the engine does not know the sequence.
+fn is_handled_osc(code: &str) -> bool {
+    matches!(
+        code,
+        "0" | "2"
+            | "4"
+            | "8"
+            | "10"
+            | "11"
+            | "12"
+            | "22"
+            | "50"
+            | "52"
+            | "104"
+            | "110"
+            | "111"
+            | "112"
+    )
+}
+
 /// Install the collector once per module. The CDylib has its own `log` instance, so no host logger is replaced.
 fn install_unhandled_logger() {
     LOGGER.call_once(|| {
-        if log::set_boxed_logger(Box::new(UnhandledLog)).is_ok() {
+        let installed = log::set_boxed_logger(Box::new(UnhandledLog)).is_ok();
+        if installed {
             log::set_max_level(log::LevelFilter::Debug);
         }
+        // A changed log wording, or a logger that could not be installed, would leave every report empty and read as
+        // "nothing unknown": feed one code no vte version handles to a throwaway engine, and remember whether it came
+        // back (#45555). The terminal paths throw instead of answering an empty list when this fails.
+        CANARY.store(
+            if installed && canary_collects() { 1 } else { 2 },
+            Ordering::Relaxed,
+        );
     });
+}
+
+/// True when a throwaway engine's unhandled OSC 1234567 reaches the collector through the engine's own log record.
+fn canary_collects() -> bool {
+    const CANARY_CODE: &str = "1234567";
+    let proxy = EventProxy::new();
+    let size = TermSize { cols: 1, rows: 1 };
+    let mut term = Term::new(Config::default(), &size, proxy);
+    let mut processor: Processor = Processor::new();
+    let previous = CAPTURE.with(|slot| slot.borrow_mut().replace(Vec::new()));
+    for byte in b"\x1b]1234567;canary\x07" {
+        processor.advance(&mut term, &[*byte]);
+    }
+    let collected = CAPTURE
+        .with(|slot| slot.borrow_mut().take())
+        .unwrap_or_default();
+    CAPTURE.with(|slot| *slot.borrow_mut() = previous);
+    collected.iter().any(|entry| entry.code == CANARY_CODE)
 }
 
 /// `[unhandled osc_dispatch]: [['7','1','0'],[],] at line 1341` -> "710".
 fn parse_unhandled_osc(message: &str) -> Option<String> {
     let rest = message.strip_prefix("[unhandled osc_dispatch]: [[")?;
     let end = rest.find(']')?;
-    let code: String = rest[..end].chars().filter(|ch| ch.is_ascii_digit()).collect();
+    let code: String = rest[..end]
+        .chars()
+        .filter(|ch| ch.is_ascii_digit())
+        .collect();
     (!code.is_empty()).then_some(code)
 }
 
@@ -476,8 +538,15 @@ impl AlacrittyTerminal {
                 }
             }
         }
-        let collected = CAPTURE.with(|slot| slot.borrow_mut().take()).unwrap_or_default();
-        self.unhandled.extend(collected);
+        let collected = CAPTURE
+            .with(|slot| slot.borrow_mut().take())
+            .unwrap_or_default();
+        for entry in collected {
+            // One entry per code: a terminal that receives the same unknown OSC repeatedly still reports it once.
+            if !self.unhandled.iter().any(|held| held.code == entry.code) {
+                self.unhandled.push(entry);
+            }
+        }
     }
 
     /// Resize the terminal grid. The declared cell size stays, so the text area follows; a text area the engine
@@ -782,13 +851,23 @@ impl AlacrittyTerminal {
         format!("osc52={:?}", self.osc52)
     }
 
-    /// Every OSC the engine's own parser reported unhandled, in feed order.
+    /// Every OSC the engine's own parser reported unhandled, in feed order, each code once. Throws when the
+    /// collector's canary did not come back: an empty list would otherwise read as "nothing unknown" (#45555).
     #[napi]
-    pub fn get_unhandled_sequences(&self) -> Vec<JsUnhandledSequence> {
-        self.unhandled
+    pub fn get_unhandled_sequences(&self) -> Result<Vec<JsUnhandledSequence>> {
+        if CANARY.load(Ordering::Relaxed) == 2 {
+            return Err(Error::from_reason(
+                "alacritty backend: the unhandled-OSC log collector was not installed or its canary was not collected",
+            ));
+        }
+        Ok(self
+            .unhandled
             .iter()
-            .map(|entry| JsUnhandledSequence { kind: entry.kind.clone(), code: entry.code.clone() })
-            .collect()
+            .map(|entry| JsUnhandledSequence {
+                kind: entry.kind.clone(),
+                code: entry.code.clone(),
+            })
+            .collect())
     }
 
     #[napi]

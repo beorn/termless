@@ -10,7 +10,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/alacritty/native/src/lib.rs",
-      blobOid: "c6136e895a733c5462cf3d725b6bc4389112f510",
+      blobOid: "2b210d6b9b8b9cdc493e4e8fe90e1c319049e157",
     },
     {
       path: "src/load-native.ts",

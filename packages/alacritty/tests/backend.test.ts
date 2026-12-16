@@ -76,8 +76,14 @@ describeNative("alacritty unhandled-sequence report (#45555)", () => {
     const read = () => backend.getUnhandledSequences?.() ?? []
     feedText(backend, "\x1b]2;handled title\x07")
     expect(read(), "a handled OSC 2 adds nothing").toEqual([])
+    // vte calls its unhandled() inside the arms for handled codes too, so a bad parameter must not publish a "no".
+    feedText(backend, "\x1b]2\x07")
+    feedText(backend, "\x1b]10;notacolor\x07")
+    expect(read(), "OSC 2 with no title and OSC 10 with a bad colour are not unknown").toEqual([])
     // OSC 22 is handled by vte as a cursor-shape request (its own diagnostic, not the unhandled line).
     for (const code of ["176", "555", "666", "710", "3008"]) feedText(backend, `\x1b]${code};payload\x07`)
+    // A code seen twice is reported once.
+    feedText(backend, "\x1b]176;again\x07")
     expect(read()).toEqual([
       { kind: "osc", code: "176" },
       { kind: "osc", code: "555" },

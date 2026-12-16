@@ -2,6 +2,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use std::io::Write;
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Once};
 use std::time::Duration;
 use tattoy_wezterm_surface::{CursorShape, CursorVisibility};
@@ -268,9 +269,18 @@ impl log::Log for UnhandledLog {
         let Some(code) = parse_unhandled_osc(&record.args().to_string()) else {
             return;
         };
+        // The escape parser turns any parse error into Unspecified and the performer logs that as "Unhandled OSC", so a
+        // dispatched code with bad parameters (OSC 2 with no title, say) arrives here too. A code the engine dispatches
+        // is not unknown to it; only a code outside its OperatingSystemCommand table may be reported (#45555).
+        if is_handled_osc(&code) {
+            return;
+        }
         CAPTURE.with(|slot| {
             if let Some(sink) = slot.borrow_mut().as_mut() {
-                sink.push(JsUnhandledSequence { kind: "osc".to_string(), code });
+                sink.push(JsUnhandledSequence {
+                    kind: "osc".to_string(),
+                    code,
+                });
             }
         });
     }
@@ -280,13 +290,91 @@ impl log::Log for UnhandledLog {
 
 static LOGGER: Once = Once::new();
 
+/// 0 until the logger has been tried, 1 when it was installed and collected its canary, 2 when either failed.
+static CANARY: AtomicU8 = AtomicU8::new(0);
+
+/// The codes the escape parser turns into a named `OperatingSystemCommand` arm (tattoy-wezterm-escape-parser 0.1.0-1
+/// osc.rs `osc_entries!`). A dispatched code with bad parameters still becomes `Unspecified`, so its code alone cannot
+/// say the engine does not know the sequence. "l" and "L" are the Sun window/title forms; they carry no digits.
+fn is_handled_osc(code: &str) -> bool {
+    matches!(
+        code,
+        "0" | "1"
+            | "2"
+            | "3"
+            | "4"
+            | "5"
+            | "6"
+            | "7"
+            | "8"
+            | "9"
+            | "10"
+            | "11"
+            | "12"
+            | "13"
+            | "14"
+            | "15"
+            | "16"
+            | "17"
+            | "18"
+            | "19"
+            | "46"
+            | "50"
+            | "51"
+            | "52"
+            | "104"
+            | "105"
+            | "110"
+            | "111"
+            | "112"
+            | "113"
+            | "114"
+            | "115"
+            | "116"
+            | "117"
+            | "118"
+            | "119"
+            | "133"
+            | "777"
+            | "1337"
+    )
+}
+
 /// Install the collector once per module. The CDylib has its own `log` instance, so no host logger is replaced.
 fn install_unhandled_logger() {
     LOGGER.call_once(|| {
-        if log::set_boxed_logger(Box::new(UnhandledLog)).is_ok() {
+        let installed = log::set_boxed_logger(Box::new(UnhandledLog)).is_ok();
+        if installed {
             log::set_max_level(log::LevelFilter::Warn);
         }
+        // A changed log wording, or a logger that could not be installed, would leave every report empty and read as
+        // "nothing unknown": feed one code the engine has no arm for to a throwaway engine, and remember whether it
+        // came back (#45555). The terminal paths throw instead of answering an empty list when this fails.
+        CANARY.store(
+            if installed && canary_collects() { 1 } else { 2 },
+            Ordering::Relaxed,
+        );
     });
+}
+
+/// True when a throwaway engine's unhandled OSC 1234567 reaches the collector through the engine's own log record.
+fn canary_collects() -> bool {
+    const CANARY_CODE: &str = "1234567";
+    let config = Arc::new(HeadlessConfig { scrollback: 0 });
+    let mut term = Terminal::new(
+        terminal_size(1, 1, 0, 0),
+        config,
+        "termless-canary",
+        "0.1.0",
+        Box::new(SharedWriter::new()),
+    );
+    let previous = CAPTURE.with(|slot| slot.borrow_mut().replace(Vec::new()));
+    term.advance_bytes(b"\x1b]1234567;canary\x07");
+    let collected = CAPTURE
+        .with(|slot| slot.borrow_mut().take())
+        .unwrap_or_default();
+    CAPTURE.with(|slot| *slot.borrow_mut() = previous);
+    collected.iter().any(|entry| entry.code == CANARY_CODE)
 }
 
 /// `Unhandled OSC  710 payload` -> "710" (the engine writes a space before every parameter).
@@ -402,8 +490,15 @@ impl WeztermTerminal {
         let bytes = data.as_ref();
         self.term.advance_bytes(bytes);
         let outcome = self.sync_responses();
-        let collected = CAPTURE.with(|slot| slot.borrow_mut().take()).unwrap_or_default();
-        self.unhandled.extend(collected);
+        let collected = CAPTURE
+            .with(|slot| slot.borrow_mut().take())
+            .unwrap_or_default();
+        for entry in collected {
+            // One entry per code: a terminal that receives the same unknown OSC repeatedly still reports it once.
+            if !self.unhandled.iter().any(|held| held.code == entry.code) {
+                self.unhandled.push(entry);
+            }
+        }
         outcome
     }
 
@@ -842,13 +937,23 @@ impl WeztermTerminal {
         Ok(state.window.clone())
     }
 
-    /// Every OSC the engine's own parser reported unhandled, in feed order.
+    /// Every OSC the engine's own parser reported unhandled, in feed order, each code once. Throws when the
+    /// collector's canary did not come back: an empty list would otherwise read as "nothing unknown" (#45555).
     #[napi]
-    pub fn get_unhandled_sequences(&self) -> Vec<JsUnhandledSequence> {
-        self.unhandled
+    pub fn get_unhandled_sequences(&self) -> Result<Vec<JsUnhandledSequence>> {
+        if CANARY.load(Ordering::Relaxed) == 2 {
+            return Err(Error::from_reason(
+                "wezterm backend: the unhandled-OSC log collector was not installed or its canary was not collected",
+            ));
+        }
+        Ok(self
+            .unhandled
             .iter()
-            .map(|entry| JsUnhandledSequence { kind: entry.kind.clone(), code: entry.code.clone() })
-            .collect()
+            .map(|entry| JsUnhandledSequence {
+                kind: entry.kind.clone(),
+                code: entry.code.clone(),
+            })
+            .collect())
     }
 
     /// A copy of every stored toast, in order.

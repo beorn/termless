@@ -16,7 +16,16 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest"
 import { createWeztermBackend, loadWeztermNative } from "../src/backend.ts"
 import * as hostKeyEncoding from "../../../src/terminal/key-encoding.ts"
-import type { KeyDescriptor, OscMetadataExtension } from "../../../src/terminal/types.ts"
+import {
+  hasExtension,
+  type AdapterSourcesExtension,
+  type KeyDescriptor,
+  type OscMetadataExtension,
+} from "../../../src/terminal/types.ts"
+import { createHash } from "node:crypto"
+import { readFileSync, realpathSync } from "node:fs"
+import { relative } from "node:path"
+import { fileURLToPath } from "node:url"
 
 const encoder = new TextEncoder()
 const encode = (s: string) => encoder.encode(s)
@@ -28,6 +37,28 @@ try {
   nativeBuildError = error instanceof Error ? error.message : String(error)
 }
 
+// Declaration integrity is independent of addon availability; no init/feed is performed. Alacritty has the same test;
+// without it a native-source change could ship under the parent bytes' identity (#45555).
+test("exposes actual adapter source bytes without initializing the engine", () => {
+  const backend = createWeztermBackend()
+  if (!hasExtension<AdapterSourcesExtension>(backend, "adapter-sources")) {
+    throw new Error("WezTerm exposes no adapter sources")
+  }
+  const repo = fileURLToPath(new URL("../../../", import.meta.url))
+  const sources = ["../src/index.ts", "../src/backend.ts", "../native/src/lib.rs", "../../../src/load-native.ts"]
+  expect(backend.getAdapterSources()).toEqual(
+    sources.map((path) => {
+      const target = realpathSync(fileURLToPath(new URL(path, import.meta.url)))
+      const bytes = readFileSync(target)
+      return {
+        path: relative(repo, target).replaceAll("\\", "/"),
+        blobOid: createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex"),
+      }
+    }),
+  )
+  backend.destroy()
+})
+
 describe.skipIf(nativeBuildError !== null)(
   `wezterm backend${nativeBuildError ? ` (NOT MEASURED: ${nativeBuildError})` : ""}`,
   () => {
@@ -37,8 +68,15 @@ describe.skipIf(nativeBuildError !== null)(
       const read = () => backend.getUnhandledSequences?.() ?? []
       backend.feed(encode("\x1b]2;handled title\x07"))
       expect(read(), "a handled OSC 2 adds nothing").toEqual([])
+      // The parser turns a bad parameter into Unspecified, which the engine logs as unhandled; the code is still one
+      // the engine dispatches, so it must not publish a "no".
+      backend.feed(encode("\x1b]2\x07"))
+      backend.feed(encode("\x1b]10;notacolor\x07"))
+      expect(read(), "OSC 2 with no title and OSC 10 with a bad colour are not unknown").toEqual([])
       // OSC 777 is handled by this engine as an rxvt notify, so it is not part of the unhandled report.
       for (const code of ["22", "176", "555", "666", "710", "3008"]) backend.feed(encode(`\x1b]${code};payload\x07`))
+      // A code seen twice is reported once.
+      backend.feed(encode("\x1b]176;again\x07"))
       expect(read()).toEqual([
         { kind: "osc", code: "22" },
         { kind: "osc", code: "176" },
