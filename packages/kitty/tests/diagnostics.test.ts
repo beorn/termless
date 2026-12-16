@@ -59,4 +59,11 @@ describe("kitty's native diagnostic wording", () => {
     expect(unhandledFromDiagnostic("0.52.0", "Some unrelated native warning")).toEqual([])
     expect(unhandledFromDiagnostic("0.49.2", "Ignore anything")).toEqual([])
   })
+
+  test("leaves a 0.51.1 warning that names no rejection quiet", () => {
+    // @dev/20's point on the version guard: the pinned version's unrelated warnings are still not rejections, so
+    // they read as the empty list rather than as a code, and the guard above only names rejections.
+    expect(read("Some unrelated native warning")).toEqual([])
+    expect(read("kitty: warning: config value ignored")).toEqual([])
+  })
 })
