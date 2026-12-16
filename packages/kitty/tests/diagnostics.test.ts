@@ -48,21 +48,17 @@ describe("kitty's native diagnostic wording", () => {
     // A wording that keeps the known opening but no longer parses: "Ignoring OSC codes 633, …".
     expect(() => read("Ignoring OSC codes 633, new wording")).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
     expect(() => read("Ignoring OSC codes 633, new wording")).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
-    // Another version's rejection is named, never a clean list: [] would read as "handled" to whoever asked.
     expect(() => unhandledFromDiagnostic("0.52.0", "Ignoring OSC 52, unsupported")).toThrow(
       /Diagnostics from kitty 0\.52\.0; this reader knows 0\.51\.1/u,
     )
     expect(() => unhandledFromDiagnostic("0.49.2", "Unknown OSC escape code: 113")).toThrow(
       /Diagnostics from kitty 0\.49\.2; this reader knows 0\.51\.1/u,
     )
-    // A warning from another version that names no rejection stays quiet.
     expect(unhandledFromDiagnostic("0.52.0", "Some unrelated native warning")).toEqual([])
     expect(unhandledFromDiagnostic("0.49.2", "Ignore anything")).toEqual([])
   })
 
   test("leaves a 0.51.1 warning that names no rejection quiet", () => {
-    // @dev/20's point on the version guard: the pinned version's unrelated warnings are still not rejections, so
-    // they read as the empty list rather than as a code, and the guard above only names rejections.
     expect(read("Some unrelated native warning")).toEqual([])
     expect(read("kitty: warning: config value ignored")).toEqual([])
   })

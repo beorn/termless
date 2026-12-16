@@ -2,9 +2,7 @@
  * @failure Our xterm.js adapter kept three things the library can do behind its own back: colour report requests were
  *   parsed and handed to the host, and nobody answered; the default colour slots (256 fg, 257 bg, 258 cursor) were
  *   dropped because the adapter took indices under 256 only; CSI 14 t and 16 t raised xterm.js's own renderer report
- *   event and headless had no host listening. DECCOLM (80/132 columns) stayed off because setWinLines would let the
- *   standard reset string shrink every 120-column terminal to 80; it is now an opt-in, on the calling test's own
- *   terminal, and stays off everywhere else (@cto bfdd6f90).
+ *   event and headless had no host listening.
  * @level l0
  * @consumer Terminfo's library probes (LIST-A, #45555 part 1).
  * @testonly none

@@ -13,10 +13,9 @@ export interface UnhandledSequence {
   readonly code: string
 }
 
-/** Kitty's version whose error wording this reader is pinned to. Another version's rejections are named, not dropped. */
+/** Kitty's version whose error wording this reader is pinned to. */
 export const DIAGNOSTIC_VERSION = "0.51.1"
 
-/** The opening every rejection row carries; anything else is a warning this reader leaves alone. */
 const REJECTION = /^(?:Unknown OSC|Ignoring OSC|Unknown CSI)\b/u
 
 /** "633", "5/105", "6/106", "13,14,15,16 and 18", "60/61" — every member must be digits, or nothing is a code. */
@@ -32,7 +31,6 @@ function codes(parameter: string): string[] | undefined {
  */
 export function unhandledFromDiagnostic(version: string, message: string): UnhandledSequence[] {
   if (version !== DIAGNOSTIC_VERSION) {
-    // Another version's rejection is a wording we have never read: name the version rather than return a clean list.
     if (REJECTION.test(message)) {
       throw new Error(
         `Diagnostics from kitty ${version}; this reader knows ${DIAGNOSTIC_VERSION}. ` +
