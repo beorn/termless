@@ -48,8 +48,15 @@ describe("kitty's native diagnostic wording", () => {
     // A wording that keeps the known opening but no longer parses: "Ignoring OSC codes 633, …".
     expect(() => read("Ignoring OSC codes 633, new wording")).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
     expect(() => read("Ignoring OSC codes 633, new wording")).toThrow(/Unrecognized kitty 0\.51\.1 diagnostic/u)
-    // A version we are not pinned to decides nothing.
-    expect(read("Some unrelated native warning")).toEqual([])
+    // Another version's rejection is named, never a clean list: [] would read as "handled" to whoever asked.
+    expect(() => unhandledFromDiagnostic("0.52.0", "Ignoring OSC 52, unsupported")).toThrow(
+      /Diagnostics from kitty 0\.52\.0; this reader knows 0\.51\.1/u,
+    )
+    expect(() => unhandledFromDiagnostic("0.49.2", "Unknown OSC escape code: 113")).toThrow(
+      /Diagnostics from kitty 0\.49\.2; this reader knows 0\.51\.1/u,
+    )
+    // A warning from another version that names no rejection stays quiet.
+    expect(unhandledFromDiagnostic("0.52.0", "Some unrelated native warning")).toEqual([])
     expect(unhandledFromDiagnostic("0.49.2", "Ignore anything")).toEqual([])
   })
 })

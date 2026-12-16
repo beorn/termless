@@ -13,8 +13,11 @@ export interface UnhandledSequence {
   readonly code: string
 }
 
-/** Kitty's version whose error wording this reader is pinned to. Other versions decide nothing. */
+/** Kitty's version whose error wording this reader is pinned to. Another version's rejections are named, not dropped. */
 export const DIAGNOSTIC_VERSION = "0.51.1"
+
+/** The opening every rejection row carries; anything else is a warning this reader leaves alone. */
+const REJECTION = /^(?:Unknown OSC|Ignoring OSC|Unknown CSI)\b/u
 
 /** "633", "5/105", "6/106", "13,14,15,16 and 18", "60/61" — every member must be digits, or nothing is a code. */
 function codes(parameter: string): string[] | undefined {
@@ -28,7 +31,16 @@ function codes(parameter: string): string[] | undefined {
  * to whoever asked.
  */
 export function unhandledFromDiagnostic(version: string, message: string): UnhandledSequence[] {
-  if (version !== DIAGNOSTIC_VERSION) return []
+  if (version !== DIAGNOSTIC_VERSION) {
+    // Another version's rejection is a wording we have never read: name the version rather than return a clean list.
+    if (REJECTION.test(message)) {
+      throw new Error(
+        `Diagnostics from kitty ${version}; this reader knows ${DIAGNOSTIC_VERSION}. ` +
+          `Unread rejection ${JSON.stringify(message)}; update packages/kitty/src/diagnostics.ts rather than dropping codes.`,
+      )
+    }
+    return []
+  }
   const unknown = /^Unknown OSC escape code: ([^;]*)(?:;[\s\S]*)?$/u.exec(message)
   if (unknown) {
     const parsed = codes(unknown[1]!)
@@ -50,7 +62,7 @@ export function unhandledFromDiagnostic(version: string, message: string): Unhan
   // OSC 77119 is kitty's own bug: it logs "Ignoring OSC 7777" for it, naming a code nobody sent. Nothing here can turn
   // that row into an answer about OSC 7777, and nothing of ours sends 77119; the log names the wrong code, so the row
   // is read as the code kitty printed and never as an answer about another one.
-  if (/^(?:Unknown OSC|Ignoring OSC|Unknown CSI)\b/u.test(message)) {
+  if (REJECTION.test(message)) {
     throw new Error(
       `Unrecognized kitty ${DIAGNOSTIC_VERSION} diagnostic: ${JSON.stringify(message)}. ` +
         "The error wording changed; update packages/kitty/src/diagnostics.ts rather than dropping codes.",
