@@ -32,13 +32,19 @@ impl vt100::Callbacks for TerminalCallbacks {
         params: &[&[u16]],
         final_byte: char,
     ) {
-        // The callback has already normalized parameter spelling. Retain its
-        // intermediates too, so a private CSI cannot masquerade as plain SGR.
+        // Retain intermediates the callback supplies. vt100 0.18.1 drops the
+        // space intermediate for unhandled commands, so that byte is unknown.
         let mut code: String = i1.into_iter().chain(i2).map(char::from).collect();
         code.push_str(
             &params
                 .iter()
-                .map(|group| group.iter().map(u16::to_string).collect::<Vec<_>>().join(":"))
+                .map(|group| {
+                    group
+                        .iter()
+                        .map(u16::to_string)
+                        .collect::<Vec<_>>()
+                        .join(":")
+                })
                 .collect::<Vec<_>>()
                 .join(";"),
         );
@@ -388,12 +394,22 @@ impl Vt100RustTerminal {
             .map_err(|e| Error::from_reason(format!("Failed to lock parser: {}", e)))?;
         let screen = parser.screen();
         let (row, col) = screen.cursor_position();
+        let style = match screen.cursor_style() {
+            vt100::CursorStyle::Default => None,
+            vt100::CursorStyle::BlinkBlock | vt100::CursorStyle::SteadyBlock => Some("block"),
+            vt100::CursorStyle::BlinkUnderline | vt100::CursorStyle::SteadyUnderline => {
+                Some("underline")
+            }
+            vt100::CursorStyle::BlinkVerticalBar | vt100::CursorStyle::SteadyVerticalBar => {
+                Some("beam")
+            }
+        };
 
         Ok(NapiCursor {
             x: col as u32,
             y: row as u32,
             visible: !screen.hide_cursor(),
-            style: None,
+            style: style.map(str::to_owned),
         })
     }
 

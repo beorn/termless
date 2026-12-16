@@ -35,12 +35,19 @@ try {
 describe.skipIf(nativeBuildError !== null)(
   `Rust vt100 backend attributes${nativeBuildError ? ` (unavailable: ${nativeBuildError})` : ""}`,
   () => {
-    test("reports cursor style unknown rather than inventing block", () => {
-      const backend = createVt100RustBackend()
-      backend.init({ cols: 80, rows: 24 })
-      backend.feed(new TextEncoder().encode("\x1b[6 q")) // DECSCUSR steady bar
-      expect(backend.getCursor().style).toBeNull()
-      backend.destroy()
+    test("reports each explicit cursor shape and leaves the default unknown", () => {
+      const backend = createVt100RustBackend({ cols: 80, rows: 24 })
+      try {
+        expect(backend.getCursor().style).toBeNull()
+        for (const [parameter, shape] of ["block", "block", "underline", "underline", "beam", "beam"].entries()) {
+          backend.feed(Buffer.from(`\x1b[${parameter + 1} q`))
+          expect(backend.getCursor().style).toBe(shape)
+        }
+        backend.feed(Buffer.from("\x1b[0 q"))
+        expect(backend.getCursor().style).toBeNull()
+      } finally {
+        backend.destroy()
+      }
     })
 
     // The separate native CSI callback must report each missing style, while a
@@ -341,6 +348,22 @@ describe.skipIf(nativeBuildError !== null)(
         expect(backend.getScrollback()).toMatchObject({ viewportTop: 0, totalRows: 6, screenRows: 6 })
         expect(backend.getText().trim()).toBe("")
         expect(backend.getRows()).toHaveLength(6)
+      } finally {
+        backend.destroy()
+      }
+    })
+
+    test("shrinking the viewport moves rows into history and growing restores them", () => {
+      const backend = createVt100RustBackend({ cols: 20, rows: 4, scrollbackLimit: 10 })
+      const lines = numberedLines(4)
+      try {
+        backend.feed(Buffer.from(lines.join("\r\n")))
+        backend.resize(20, 2)
+        expect(backend.getScrollback()).toMatchObject({ viewportTop: 2, totalRows: 4, screenRows: 2 })
+        expect(backend.getRows().map(rowText)).toEqual(lines)
+        backend.resize(20, 4)
+        expect(backend.getScrollback()).toMatchObject({ viewportTop: 0, totalRows: 4, screenRows: 4 })
+        expect(backend.getRows().map(rowText)).toEqual(lines)
       } finally {
         backend.destroy()
       }
