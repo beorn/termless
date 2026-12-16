@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.15.0 - 2026-12-16
+
+### Added
+
+- The Alacritty, WezTerm and native Ghostty backends report the OSC and
+  CSI codes their engine says it does not implement, so a probe can tell an
+  unimplemented sequence from one the terminal accepted silently. Native Ghostty
+  names the OSC numbers libghostty reports through its unknown-sequence
+  callback, keeps each number once, and throws rather than answer from a list it
+  had to cut short.
+- The xterm.js adapter takes a `winLines` option for the 80- and 132-column
+  switch (DECCOLM). It is off by default: with it on, the standard reset string
+  would otherwise shrink a wider terminal to 80 columns.
+
+### Changed
+
+- The Kitty backend's unhandled-sequence reader throws when it cannot read a
+  diagnostic message, instead of returning an empty list, which read as
+  "handled". A rejection row from a kitty version other than the pinned 0.51.1
+  throws naming both versions; a message that names no rejection stays quiet.
+- All eighteen Termless packages use matching 0.15.0 versions and sibling ranges.
+
 ## 0.14.0 - 2026-12-16
 
 ### Added
