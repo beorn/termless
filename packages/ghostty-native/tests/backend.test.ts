@@ -966,3 +966,28 @@ describe.skipIf(nativeBuildError !== null)(
     })
   },
 )
+// @failure libghostty-vt reports unknown OSC numbers through its unknown_sequence callback, and this adapter left that
+//   capture disabled, so OSC 633 and 633 E stayed To do for the native Ghostty library.
+// @level l0
+// @consumer Terminfo extensions.osc633-* and extensions.osc-633-vscode through osc-metadata getUnhandledSequences
+describe.skipIf(nativeBuildError !== null)("Ghostty native unknown-sequence capture", () => {
+  test("names the unimplemented OSC number and says nothing about a handled one", () => {
+    const backend = createGhosttyNativeBackend({ cols: 80, rows: 24 })
+    try {
+      const feed = (text: string) => backend.feed(new TextEncoder().encode(text))
+      feed("\x1b]633;E;echo hi;id\x07")
+      expect(backend.getUnhandledSequences()).toEqual([{ kind: "osc", code: "633" }])
+      feed("\x1b]633;E;echo hi;id\x07")
+      expect(backend.getUnhandledSequences(), "a repeated number is kept once").toEqual([{ kind: "osc", code: "633" }])
+      feed("\x1b]0;a title\x07")
+      expect(backend.getUnhandledSequences(), "a handled OSC adds nothing").toEqual([{ kind: "osc", code: "633" }])
+      feed("\x1b]74000;x\x07")
+      expect(
+        backend.getUnhandledSequences().map((sequence) => sequence.code),
+        "the whole number, not 7400",
+      ).toEqual(["633", "74000"])
+    } finally {
+      backend.destroy()
+    }
+  })
+})

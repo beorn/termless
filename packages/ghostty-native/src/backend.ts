@@ -143,6 +143,7 @@ interface NativeModule {
   getProgress(handle: NativeTerminalHandle): { reported: boolean; state: number; value: number }
   /** Every engine-emitted OSC 9/777 toast since createTerminal, in order; OSC 9's title is "". */
   getToasts(handle: NativeTerminalHandle): { title: string; body: string }[]
+  getUnhandledSequences?(handle: NativeTerminalHandle): { kind: "osc"; code: string }[]
   getScrollback(handle: NativeTerminalHandle): NativeScrollback
   scrollViewport(handle: NativeTerminalHandle, delta: number): void
   getDefaultColors(handle: NativeTerminalHandle): NativeColors
@@ -299,7 +300,7 @@ export function createGhosttyNativeBackend(
   CellSemanticTypeExtension &
   MouseShapeExtension & { getClipboardState(): ClipboardState } & Pick<
     Required<OscMetadataExtension>,
-    "getCwd" | "getProgress" | "getToasts"
+    "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences"
   > {
   let handle: NativeTerminalHandle | null = null
 
@@ -655,6 +656,18 @@ export function createGhosttyNativeBackend(
     return native.getToasts(ensureHandle()).map((toast) => ({ title: toast.title, body: toast.body }))
   }
 
+  function getUnhandledSequences(): { readonly kind: "osc"; readonly code: string }[] {
+    const native = loadGhosttyNative()
+    if (typeof native.getUnhandledSequences !== "function") {
+      throw new Error(
+        "The loaded Ghostty native addon predates getUnhandledSequences; rebuild it:\n  cd packages/ghostty-native && bash build/build.sh",
+      )
+    }
+    return native
+      .getUnhandledSequences(ensureHandle())
+      .map((sequence) => ({ kind: "osc" as const, code: sequence.code }))
+  }
+
   const backend: TerminalBackend &
     PasteEncodingExtension &
     KeyEncodingExtension &
@@ -666,7 +679,7 @@ export function createGhosttyNativeBackend(
     CellSemanticTypeExtension &
     MouseShapeExtension & { getClipboardState(): ClipboardState } & Pick<
       Required<OscMetadataExtension>,
-      "getCwd" | "getProgress" | "getToasts"
+      "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences"
     > = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "ghostty-native",
@@ -696,6 +709,7 @@ export function createGhosttyNativeBackend(
     getClipboardState,
     getProgress,
     getToasts,
+    getUnhandledSequences,
     getScrollback,
     scrollViewport,
     encodeKey,

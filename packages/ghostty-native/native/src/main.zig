@@ -66,6 +66,14 @@ const ClipboardWrite = struct {
     payload: []const u8,
 };
 
+const UnhandledOsc = struct {
+    code: []const u8,
+};
+
+const max_unhandled_oscs = 4096;
+
+const unknown_max_bytes = 4096;
+
 const CellGeometry = struct { width: u32, height: u32 };
 
 /// Retains the adapter's typed observations and queues Ghostty's own replies for JS.
@@ -78,6 +86,8 @@ const ResponseHandler = struct {
     toasts: *std.ArrayList(Toast),
     semantic_marks: *std.ArrayList(SemanticMark),
     clipboard_writes: *std.ArrayList(ClipboardWrite),
+    unhandled_oscs: *std.ArrayList(UnhandledOsc),
+    unhandled_oscs_truncated: *bool,
     paste_selector: *?u8,
     cell_geometry: ?CellGeometry = null,
     /// Reply bytes not yet read by `readResponse`, in stream order.
@@ -106,6 +116,30 @@ const ResponseHandler = struct {
             .columns = engine.terminal.cols,
             .cell_width = cell.width,
             .cell_height = cell.height,
+        };
+    }
+
+    fn queueUnknownSequence(engine: *EngineHandler, sequence: EngineHandler.UnknownSequence) void {
+        const self: *ResponseHandler = @fieldParentPtr("engine", engine);
+        const osc = switch (sequence) {
+            .osc => |osc| osc,
+            else => return,
+        };
+        const number = oscNumberOf(osc.content) orelse return;
+        for (self.unhandled_oscs.items) |seen| {
+            if (std.mem.eql(u8, seen.code, number)) return;
+        }
+        if (self.unhandled_oscs.items.len >= max_unhandled_oscs) {
+            self.unhandled_oscs_truncated.* = true;
+            return;
+        }
+        const owned = allocator.dupe(u8, number) catch {
+            engine.semantic_failure = true;
+            return;
+        };
+        self.unhandled_oscs.append(allocator, .{ .code = owned }) catch {
+            allocator.free(owned);
+            engine.semantic_failure = true;
         };
     }
 
@@ -326,8 +360,18 @@ const TerminalHandle = struct {
     toasts: std.ArrayList(Toast),
     semantic_marks: std.ArrayList(SemanticMark),
     clipboard_writes: std.ArrayList(ClipboardWrite),
+    unhandled_oscs: std.ArrayList(UnhandledOsc),
+    unhandled_oscs_truncated: bool,
     paste_selector: ?u8,
 };
+
+fn oscNumberOf(content: []const u8) ?[]const u8 {
+    var end: usize = 0;
+    while (end < content.len and std.ascii.isDigit(content[end])) : (end += 1) {}
+    if (end == 0) return null;
+    if (end < content.len and content[end] != ';') return null;
+    return content[0..end];
+}
 
 // ─── Module init ────────────────────────────────────────
 
@@ -361,6 +405,7 @@ fn initModule(js: *napigen.JsContext, exports: napigen.napi_value) napigen.Error
     try js.setNamedProperty(exports, "getKittyGraphics", try js.createFunction(getKittyGraphics));
     try js.setNamedProperty(exports, "getProgress", try js.createFunction(getProgress));
     try js.setNamedProperty(exports, "getToasts", try js.createFunction(getToasts));
+    try js.setNamedProperty(exports, "getUnhandledSequences", try js.createFunction(getUnhandledSequences));
     try js.setNamedProperty(exports, "getScrollback", try js.createFunction(getScrollback));
     try js.setNamedProperty(exports, "scrollViewport", try js.createFunction(scrollViewport));
     try js.setNamedProperty(exports, "getDefaultColors", try js.createFunction(getDefaultColors));
@@ -387,9 +432,12 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
     handle.toasts = .empty;
     handle.semantic_marks = .empty;
     handle.clipboard_writes = .empty;
+    handle.unhandled_oscs = .empty;
+    handle.unhandled_oscs_truncated = false;
     handle.paste_selector = null;
     handle.stream = .init(.{
         .allocator = allocator,
+        .osc_unknown_max_bytes = unknown_max_bytes,
         .handler = .{
             .engine = handle.terminal.vtHandler(),
             .title = &handle.title,
@@ -397,11 +445,14 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
             .toasts = &handle.toasts,
             .semantic_marks = &handle.semantic_marks,
             .clipboard_writes = &handle.clipboard_writes,
+            .unhandled_oscs = &handle.unhandled_oscs,
+            .unhandled_oscs_truncated = &handle.unhandled_oscs_truncated,
             .paste_selector = &handle.paste_selector,
         },
     });
     handle.stream.handler.engine.effects.write_pty = ResponseHandler.queueEngineReply;
     handle.stream.handler.engine.effects.size = ResponseHandler.hostSize;
+    handle.stream.handler.engine.unknown_sequence = &ResponseHandler.queueUnknownSequence;
     handle.cols = cols;
     handle.rows = rows;
 
@@ -425,6 +476,8 @@ fn destroyTerminal(handle: *TerminalHandle) void {
     handle.semantic_marks.deinit(allocator);
     for (handle.clipboard_writes.items) |write| allocator.free(write.payload);
     handle.clipboard_writes.deinit(allocator);
+    for (handle.unhandled_oscs.items) |sequence| allocator.free(sequence.code);
+    handle.unhandled_oscs.deinit(allocator);
     allocator.destroy(handle);
 }
 
@@ -1112,6 +1165,20 @@ fn getToasts(js: *napigen.JsContext, handle: *TerminalHandle) !napigen.napi_valu
     const arr = try js.createArrayWithLength(@intCast(handle.toasts.items.len));
     for (handle.toasts.items, 0..) |toast, index| {
         try js.setElement(arr, @intCast(index), try js.write(toast));
+    }
+    return arr;
+}
+
+const JsUnhandledSequence = struct {
+    kind: []const u8,
+    code: []const u8,
+};
+
+fn getUnhandledSequences(js: *napigen.JsContext, handle: *TerminalHandle) !napigen.napi_value {
+    if (handle.unhandled_oscs_truncated) return error.UnknownSequenceListTruncated;
+    const arr = try js.createArrayWithLength(@intCast(handle.unhandled_oscs.items.len));
+    for (handle.unhandled_oscs.items, 0..) |sequence, index| {
+        try js.setElement(arr, @intCast(index), try js.write(JsUnhandledSequence{ .kind = "osc", .code = sequence.code }));
     }
     return arr;
 }
