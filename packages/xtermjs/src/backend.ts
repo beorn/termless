@@ -177,6 +177,16 @@ const SLOT_OF_INDEX: Record<number, "foreground" | "background" | "cursor"> = {
 const REPORT_WIN_SIZE_PIXELS = 0
 const REPORT_CELL_SIZE_PIXELS = 1
 
+/** The adapter's own options: xterm.js TerminalOptions plus the DECCOLM switch below. */
+export type XtermBackendOptions = Partial<TerminalOptions> & {
+  /**
+   * The DECCOLM switch (@cto bfdd6f90): xterm.js's `setWinLines`, which lets DECCOLM move the grid between 80 and 132
+   * columns. Off unless the column test asks for it on its own terminal; with it on, the standard reset string could
+   * shrink every 120-column terminal to 80.
+   */
+  winLines?: boolean
+}
+
 /**
  * Create an xterm.js backend for termless.
  *
@@ -184,7 +194,7 @@ const REPORT_CELL_SIZE_PIXELS = 1
  * The terminal is initialized lazily via init(), or eagerly if opts are provided.
  */
 export function createXtermBackend(
-  opts?: Partial<TerminalOptions>,
+  opts?: XtermBackendOptions,
   // oxlint-disable-next-line typescript/no-deprecated -- Registered adapter still implements this lifecycle.
 ): TerminalBackend &
   HyperlinkExtension &
@@ -285,7 +295,7 @@ export function createXtermBackend(
     return term
   }
 
-  function init(options: TerminalOptions): void {
+  function init(options: TerminalOptions & { winLines?: boolean }): void {
     pixelGeometry = declaredPixelGeometry("xterm.js", options)
     cwdHandler?.dispose()
     cwdHandler = null
@@ -323,6 +333,7 @@ export function createXtermBackend(
         getCellSizePixels: true,
         pushTitle: true,
         popTitle: true,
+        ...(options.winLines === true ? { setWinLines: true } : {}),
       },
     })
 
@@ -435,6 +446,7 @@ export function createXtermBackend(
       rows: opts.rows ?? DEFAULT_ROWS,
       scrollbackLimit: opts.scrollbackLimit,
       pixelGeometry: opts.pixelGeometry,
+      winLines: opts.winLines,
     })
   }
 

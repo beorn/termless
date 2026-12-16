@@ -2,8 +2,9 @@
  * @failure Our xterm.js adapter kept three things the library can do behind its own back: colour report requests were
  *   parsed and handed to the host, and nobody answered; the default colour slots (256 fg, 257 bg, 258 cursor) were
  *   dropped because the adapter took indices under 256 only; CSI 14 t and 16 t raised xterm.js's own renderer report
- *   event and headless had no host listening. DECCOLM (80/132 columns) stays off: setWinLines would let the standard
- *   reset string shrink every 120-column terminal to 80, and the column switch comes back later as a probe-only option.
+ *   event and headless had no host listening. DECCOLM (80/132 columns) stayed off because setWinLines would let the
+ *   standard reset string shrink every 120-column terminal to 80; it is now an opt-in, on the calling test's own
+ *   terminal, and stays off everywhere else (@cto bfdd6f90).
  * @level l0
  * @consumer Terminfo's library probes (LIST-A, #45555 part 1).
  * @testonly none
@@ -12,7 +13,12 @@ import { describe, test, expect } from "vitest"
 import { createXtermBackend } from "../src/backend.ts"
 
 /** One backend and the bytes it answers with, as the terminal layer would collect them. */
-function open(options: { cols: number; rows: number; pixelGeometry?: { cellWidth: number; cellHeight: number } }) {
+function open(options: {
+  cols: number
+  rows: number
+  pixelGeometry?: { cellWidth: number; cellHeight: number }
+  winLines?: boolean
+}) {
   const backend = createXtermBackend(options)
   const replies: string[] = []
   backend.onResponse = (data) => replies.push(new TextDecoder().decode(data))
@@ -146,6 +152,27 @@ describe("xterm.js window operations (#45555)", () => {
       expect(replies).toEqual([])
     } finally {
       backend.destroy()
+    }
+  })
+})
+
+describe("xterm.js column switch (#45555)", () => {
+  test("DECCOLM moves between 80 and 132 columns only when setWinLines is on", () => {
+    const plain = open({ cols: 120, rows: 30 })
+    try {
+      plain.feed("\x1b[?3h")
+      expect(plain.backend.getLine(0).length, "off by default").toBe(120)
+    } finally {
+      plain.backend.destroy()
+    }
+    const switched = open({ cols: 120, rows: 30, winLines: true })
+    try {
+      switched.feed("\x1b[?3h")
+      expect(switched.backend.getLine(0).length).toBe(132)
+      switched.feed("\x1b[?3l")
+      expect(switched.backend.getLine(0).length).toBe(80)
+    } finally {
+      switched.backend.destroy()
     }
   })
 })
