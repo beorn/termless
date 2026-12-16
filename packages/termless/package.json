@@ -1,6 +1,6 @@
 {
   "name": "termless",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Headless terminals: test, record, replay, and run sessions.",
   "keywords": [
     "ansi",

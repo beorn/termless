@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.14.0 - 2026-12-16
+
+### Added
+
+- Ghostty native encodes mouse input using the engine's active tracking mode and
+  report format. It forwards terminal replies and answers window-size queries
+  using the geometry supplied by the host.
+
+### Changed
+
+- vt100-rust uses vt100 0.18.1. Explicit cursor requests report block, underline
+  or beam. Shrinking the terminal moves rows into scrollback, and growing it
+  brings them back into view. A zero width or height returns an error.
+- Ghostty native builds against the standalone libghostty-vt 1.1.0 release.
+- All eighteen Termless packages use matching 0.14.0 versions and sibling ranges.
+
+### Fixed
+
+- The xterm.js adapter answers palette, foreground, background, and cursor color
+  queries. It answers window and cell size queries when the caller supplies
+  pixel geometry.
+
 ## 0.13.0 - 2026-12-14
 
 ### Added
