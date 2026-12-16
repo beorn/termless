@@ -209,9 +209,9 @@ export function createXtermBackend(
   // The default colour slots xterm.js reports as indices 256/257/258 (OSC 10/11/12, reset by 110/111/112): what the
   // terminal says a report request must answer for them (#45555; before, indices 256 and up were dropped).
   const defaults: { foreground: Color; background: Color; cursor: Color } = {
-    foreground: PALETTE_256[7],
-    background: PALETTE_256[0],
-    cursor: PALETTE_256[7],
+    foreground: paletteToRgb(7),
+    background: paletteToRgb(0),
+    cursor: paletteToRgb(7),
   }
   let slots: { foreground?: Color; background?: Color; cursor?: Color } = {}
   // The cell size the caller declared for this headless engine: xterm.js has no renderer to know one, so CSI 14 t and

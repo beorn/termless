@@ -40,7 +40,19 @@ const dirtyWrapper = git(
 )
 if (dirtyWrapper) throw new Error(`Cannot attest uncommitted Ghostty addon inputs:\n${dirtyWrapper}`)
 
-const pin = JSON.parse(readFileSync(join(packageDir, "native", "source-pin.json"), "utf8"))
+const pin: unknown = JSON.parse(readFileSync(join(packageDir, "native", "source-pin.json"), "utf8"))
+if (
+  typeof pin !== "object" ||
+  pin === null ||
+  !("rev" in pin) ||
+  typeof pin.rev !== "string" ||
+  !("version" in pin) ||
+  typeof pin.version !== "string" ||
+  !("hash" in pin) ||
+  typeof pin.hash !== "string"
+) {
+  throw new Error("Ghostty source pin must contain string rev, version, and hash fields")
+}
 const { rev: sourceCommit, version: engineVersion, hash: expectedSourceHash } = pin
 if (!/^[a-f0-9]{40}$/.test(sourceCommit) || !/^\d+\.\d+\.\d+$/.test(engineVersion)) {
   throw new Error("Ghostty source pin must name a commit and a stable libghostty-vt version")
