@@ -46,6 +46,7 @@ import type {
 import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
 import { isNamedKey } from "../../../src/terminal/key-mapping.ts"
 import { adapterDeclaration } from "./adapter-sources.ts"
+import { unhandledFromDiagnostics, type DiagnosticWording } from "./diagnostics.ts"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -331,6 +332,8 @@ export function createKittyBackend(
   let observedUnreproduced: string[] = []
   let observedPrompts: BridgePrompt[] = []
   const warnings: EmulatorWarning[] = []
+  // The native error-wording guard (#45555): the first diagnostic we cannot read throws once, loudly.
+  const diagnosticWording: DiagnosticWording = { checked: false }
   let kittyConfigDir: string | null = null
 
   function ensureKittyConfigDir(): string {
@@ -754,27 +757,8 @@ export function createKittyBackend(
     getNotifications: () => [...(ensureSnapshot().notifications ?? [])],
     getOsc777Payloads: () => [...(ensureSnapshot().osc777Payloads ?? [])],
     getUnhandledSequences: () => {
-      const report: { kind: "osc" | "csi"; code: string }[] = []
-      for (const error of ensureSnapshot().parserErrors ?? []) {
-        // Native 0.51.1 diagnostics only: never reconstruct a sequence from fed input.
-        if (error.version !== "0.51.1") continue
-        const osc = /^(?:Unknown OSC escape code: ([0-9]+)(?:;[\s\S]*)?|Ignoring OSC ([0-9]+)(?:,? [\s\S]*)?)$/u.exec(
-          error.message,
-        )
-        const code = osc?.[1] ?? osc?.[2]
-        if (code !== undefined) {
-          report.push({ kind: "osc", code })
-          continue
-        }
-        const csi = /^Unknown CSI (.) sequence with start and end modifiers: '(.)' '(.)'$/u.exec(error.message)
-        if (csi) {
-          const [, final, start, end] = csi
-          if (final === undefined || start === undefined || end === undefined) continue
-          const modifier = (value: string) => (value === "\0" ? "" : value)
-          report.push({ kind: "csi", code: modifier(start) + modifier(end) + final })
-        }
-      }
-      return report
+      // Native 0.51.1 diagnostics only: never reconstruct a sequence from fed input.
+      return unhandledFromDiagnostics(ensureSnapshot().parserErrors ?? [], diagnosticWording)
     },
     getProgress: () => {
       const progress = ensureSnapshot().progress

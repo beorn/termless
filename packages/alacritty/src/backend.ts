@@ -19,6 +19,7 @@ import type {
   TerminalCapabilities,
   Color,
   HyperlinkExtension,
+  OscMetadataExtension,
   MouseEvent,
   MouseEncodingExtension,
 } from "../../../src/terminal/types.ts"
@@ -159,7 +160,10 @@ const DEFAULT_ROWS = 24
 export function createAlacrittyBackend(
   opts?: Partial<TerminalOptions>,
   // oxlint-disable-next-line typescript/no-deprecated -- This registered adapter retains the TerminalBackend lifecycle until unterm phase A4.
-): TerminalBackend & HyperlinkExtension & AdapterSourcesExtension {
+): TerminalBackend &
+  HyperlinkExtension &
+  AdapterSourcesExtension &
+  Pick<Required<OscMetadataExtension>, "getUnhandledSequences"> {
   let term: NativeAlacrittyTerminal | null = null
 
   function ensureTerm(): NativeAlacrittyTerminal {
@@ -345,7 +349,11 @@ export function createAlacrittyBackend(
   }
 
   // oxlint-disable-next-line typescript/no-deprecated -- This registered adapter retains the TerminalBackend lifecycle until unterm phase A4.
-  const backend: TerminalBackend & HyperlinkExtension & AdapterSourcesExtension & MouseEncodingExtension = {
+  const backend: TerminalBackend &
+    HyperlinkExtension &
+    AdapterSourcesExtension &
+    MouseEncodingExtension &
+    Pick<Required<OscMetadataExtension>, "getUnhandledSequences"> = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "alacritty",
     init,

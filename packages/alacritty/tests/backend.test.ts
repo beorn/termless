@@ -60,7 +60,7 @@ try {
 
 const describeNative = nativeAvailable ? describe : describe.skip
 
-function createBackend(cols = 80, rows = 24): TerminalBackend {
+function createBackend(cols = 80, rows = 24): ReturnType<typeof createAlacrittyBackend> {
   const backend = createAlacrittyBackend()
   backend.init({ cols, rows })
   return backend

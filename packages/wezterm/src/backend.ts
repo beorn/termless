@@ -244,7 +244,7 @@ export function createWeztermBackend(
   KeyEncodingExtension &
   MouseEncodingExtension &
   AdapterSourcesExtension &
-  Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd"> {
+  Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd" | "getUnhandledSequences"> {
   let term: WeztermTerminal | null = null
   let nativeMod: NativeModule | null = native ?? null
   let cols = DEFAULT_COLS
@@ -505,7 +505,7 @@ export function createWeztermBackend(
     KeyEncodingExtension &
     MouseEncodingExtension &
     AdapterSourcesExtension &
-    Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd"> = {
+    Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd" | "getUnhandledSequences"> = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "wezterm",
     init,
