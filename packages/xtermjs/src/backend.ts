@@ -29,6 +29,8 @@ interface XtermInternalInputHandler {
   _iconNameStack?: unknown
   _windowTitleStack?: unknown
   onColor?(listener: (events: readonly XtermColorEvent[]) => void): { dispose(): void }
+  /** xterm.js's own renderer-report event (WindowsOptionsReportType); the host answers it. */
+  onRequestWindowsOptionsReport?(listener: (type: number) => void): XtermInternalDisposable
 }
 
 interface XtermInternalDisposable {
@@ -91,6 +93,7 @@ import type {
   Color,
 } from "@termless/core"
 import { encodeKeyToAnsi } from "@termless/core/terminal" // not the root: its backend registry reaches every backend (#41726)
+import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
 import { resolveXtermCellHyperlink, type XtermLinkCore } from "./xterm-link.ts"
 
 // ═══════════════════════════════════════════════════════
@@ -163,6 +166,17 @@ function truecolorToRgb(value: number): Color {
 const DEFAULT_COLS = 80
 const DEFAULT_ROWS = 24
 
+/** The colour slots xterm.js addresses as indices 256/257/258 (OSC 10/11/12; reset by OSC 110/111/112). */
+const SLOT_OF_INDEX: Record<number, "foreground" | "background" | "cursor"> = {
+  256: "foreground",
+  257: "background",
+  258: "cursor",
+}
+
+/** xterm.js's WindowsOptionsReportType values for the two pixel reports a host answers. */
+const REPORT_WIN_SIZE_PIXELS = 0
+const REPORT_CELL_SIZE_PIXELS = 1
+
 /**
  * Create an xterm.js backend for termless.
  *
@@ -184,6 +198,7 @@ export function createXtermBackend(
   let osc777Payloads: string[] = []
   let cwdHandler: { dispose(): void } | null = null
   let cwdPropertyHandler: { dispose(): void } | null = null
+  let pixelReportHandler: { dispose(): void } | null = null
   let cwd: { value: string | null } = { value: null }
   let title = ""
   let decoder = new TextDecoder()
@@ -191,9 +206,47 @@ export function createXtermBackend(
   // Host-mirrored 256-color table updated from xterm.js InputHandler's typed onColor events (OSC 4 set / OSC 104 restore).
   // Initialized and restored from PALETTE_256 (our display default).
   let palette: Color[] = PALETTE_256.map((c) => ({ ...c }))
+  // The default colour slots xterm.js reports as indices 256/257/258 (OSC 10/11/12, reset by 110/111/112): what the
+  // terminal says a report request must answer for them (#45555; before, indices 256 and up were dropped).
+  const defaults: { foreground: Color; background: Color; cursor: Color } = {
+    foreground: PALETTE_256[7],
+    background: PALETTE_256[0],
+    cursor: PALETTE_256[7],
+  }
+  let slots: { foreground?: Color; background?: Color; cursor?: Color } = {}
+  // The cell size the caller declared for this headless engine: xterm.js has no renderer to know one, so CSI 14 t and
+  // 16 t are answered from it (#45555), and stay unanswered when the caller declared none.
+  let pixelGeometry: { cellWidth: number; cellHeight: number } | undefined
 
   function instancePaletteToRgb(index: number): Color {
     return palette[index] ?? paletteToRgb(index)
+  }
+
+  /** The colour a report request must answer: a palette entry, or a default slot's override falling back to its default. */
+  function colourAt(index: number): Color | undefined {
+    const slot = SLOT_OF_INDEX[index]
+    if (slot !== undefined) return slots[slot] ?? defaults[slot]
+    if (index >= 0 && index < 256) return instancePaletteToRgb(index)
+    return undefined
+  }
+
+  /** The OSC report a terminal answers a colour query with (OSC 4 ; n ; ? / OSC 10-12 ; ?), or undefined. */
+  function colourReport(index: number): string | undefined {
+    const colour = colourAt(index)
+    if (colour === undefined) return undefined
+    // X11 rgb: components are 16-bit here: each 8-bit channel repeats (0x11 -> 1111), as xterm.js and Ghostty report.
+    const hex = (channel: number) => (channel * 0x101).toString(16).padStart(4, "0")
+    const rgb = `rgb:${hex(colour.r)}/${hex(colour.g)}/${hex(colour.b)}`
+    const slot = SLOT_OF_INDEX[index]
+    if (slot === "foreground") return `\x1b]10;${rgb}\x07`
+    if (slot === "background") return `\x1b]11;${rgb}\x07`
+    if (slot === "cursor") return `\x1b]12;${rgb}\x07`
+    return `\x1b]4;${index};${rgb}\x07`
+  }
+
+  /** Send a report the parser raised but only its host can answer, over the same onResponse channel as engine replies. */
+  function report(text: string): void {
+    if (backend.onResponse) backend.onResponse(new TextEncoder().encode(text))
   }
 
   function coreOf(t: XTerminal): XtermInternalCore {
@@ -233,10 +286,13 @@ export function createXtermBackend(
   }
 
   function init(options: TerminalOptions): void {
+    pixelGeometry = declaredPixelGeometry("xterm.js", options)
     cwdHandler?.dispose()
     cwdHandler = null
     cwdPropertyHandler?.dispose()
     cwdPropertyHandler = null
+    pixelReportHandler?.dispose()
+    pixelReportHandler = null
     notificationHandler?.dispose()
     notificationHandler = null
     osc777Handler?.dispose()
@@ -256,11 +312,14 @@ export function createXtermBackend(
       scrollback: options.scrollbackLimit ?? 1000,
       allowProposedApi: true,
       // Answer CSI 18t (text-area size in cells) — xterm.js has a default
-      // implementation that returns the configured rows/cols. We add 14t
-      // (text-area pixel size) via our feed() intercept below since
-      // xterm.js headless has no real window pixel size to report.
+      // implementation that returns the configured rows/cols. For 14t and 16t
+      // (pixel sizes) xterm.js raises its own renderer report event, which
+      // headless cannot answer; both options are on so that event fires, and
+      // our listener answers it from the caller's declared geometry (#45555).
+      // If the library ever stops raising it, no answer of ours can follow.
       windowOptions: {
         getWinSizeChars: true,
+        getWinSizePixels: true,
         getCellSizePixels: true,
         pushTitle: true,
         popTitle: true,
@@ -301,6 +360,7 @@ export function createXtermBackend(
     })
 
     palette = PALETTE_256.map((c) => ({ ...c }))
+    slots = {}
     const inputHandler = coreOf(term)._inputHandler
     if (typeof inputHandler?.onColor !== "function") {
       throw new Error("xterm.js headless color-event API is unavailable (_core._inputHandler.onColor)")
@@ -312,14 +372,12 @@ export function createXtermBackend(
       for (const ev of events) {
         if (ev.type === 1) {
           const color = ev.color
-          if (
-            typeof ev.index === "number" &&
-            ev.index >= 0 &&
-            ev.index < 256 &&
-            color !== undefined &&
-            color.length === 3
-          ) {
-            palette[ev.index] = { r: color[0], g: color[1], b: color[2] }
+          if (typeof ev.index === "number" && color !== undefined && color.length === 3) {
+            const rgb = { r: color[0], g: color[1], b: color[2] }
+            const slot = SLOT_OF_INDEX[ev.index]
+            // OSC 4 sets a palette entry; OSC 10/11/12 set the default slots xterm.js reports as 256/257/258.
+            if (slot !== undefined) slots[slot] = rgb
+            else if (ev.index >= 0 && ev.index < 256) palette[ev.index] = rgb
           }
         } else if (ev.type === 2) {
           if (ev.index === undefined) {
@@ -328,8 +386,35 @@ export function createXtermBackend(
             }
           } else if (typeof ev.index === "number" && ev.index >= 0 && ev.index < 256) {
             palette[ev.index] = { ...paletteToRgb(ev.index) }
+          } else if (typeof ev.index === "number") {
+            const slot = SLOT_OF_INDEX[ev.index]
+            // OSC 110/111/112 go back to the default the terminal started with.
+            if (slot !== undefined) slots[slot] = undefined
           }
+        } else if (ev.type === 0 && typeof ev.index === "number") {
+          // A report request (OSC 4 ; n ; ?, OSC 10/11/12 ; ?). xterm.js parses it and hands it to the host; the host
+          // answers with the colour it holds, in the same OSC form (#45555).
+          const reply = colourReport(ev.index)
+          if (reply !== undefined) report(reply)
         }
+      }
+    })
+
+    if (typeof inputHandler.onRequestWindowsOptionsReport !== "function") {
+      throw new Error(
+        "xterm.js headless window-report event is unavailable (_core._inputHandler.onRequestWindowsOptionsReport)",
+      )
+    }
+    pixelReportHandler = inputHandler.onRequestWindowsOptionsReport((type: number) => {
+      // The library raised the report its renderer would answer. We are the host, so answer from the declared
+      // geometry; with none declared stay silent, and if xterm.js stops raising the event no answer can follow.
+      const geometry = pixelGeometry
+      if (geometry === undefined) return
+      if (type === REPORT_WIN_SIZE_PIXELS) {
+        const t = ensureTerm()
+        report(`\x1b[4;${t.rows * geometry.cellHeight};${t.cols * geometry.cellWidth}t`)
+      } else if (type === REPORT_CELL_SIZE_PIXELS) {
+        report(`\x1b[6;${geometry.cellHeight};${geometry.cellWidth}t`)
       }
     })
 
@@ -349,6 +434,7 @@ export function createXtermBackend(
       cols: opts.cols ?? DEFAULT_COLS,
       rows: opts.rows ?? DEFAULT_ROWS,
       scrollbackLimit: opts.scrollbackLimit,
+      pixelGeometry: opts.pixelGeometry,
     })
   }
 
@@ -357,6 +443,8 @@ export function createXtermBackend(
     cwdHandler = null
     cwdPropertyHandler?.dispose()
     cwdPropertyHandler = null
+    pixelReportHandler?.dispose()
+    pixelReportHandler = null
     notificationHandler?.dispose()
     notificationHandler = null
     osc777Handler?.dispose()
@@ -454,6 +542,8 @@ export function createXtermBackend(
     for (let i = 0; i < 256; i++) {
       palette[i] = { ...paletteToRgb(i) }
     }
+    // The OSC 10/11/12 overrides go back to the terminal's own defaults too.
+    slots = {}
   }
 
   function getText(): string {
