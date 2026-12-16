@@ -45,7 +45,8 @@ if (dirtyEngine) throw new Error(`Cannot attest modified Ghostty source:\n${dirt
 
 const sourceCommit = git(sourceDir, "rev-parse", "HEAD")
 const tag = git(sourceDir, "describe", "--tags", "--exact-match")
-if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error(`Ghostty source has no stable release tag: ${tag}`)
+const engineVersion = /^vt-(\d+\.\d+\.\d+)$/.exec(tag)?.[1]
+if (!engineVersion) throw new Error(`Ghostty source has no stable libghostty-vt release tag: ${tag}`)
 const wrapperSourceCommit = git(termlessRepo, "rev-parse", "HEAD")
 const nativeTreeOid = git(termlessRepo, "rev-parse", "HEAD:packages/ghostty-native/native")
 const lockSha256 = sha256(readFileSync(join(sourceDir, "flake.lock")))
@@ -56,7 +57,7 @@ const buildHash = sha256(
 )
 const receipt = {
   sha256: sha256(readFileSync(binaryPath)),
-  engineVersion: tag.slice(1),
+  engineVersion,
   sourceCommit,
   buildHash,
   toolchain,

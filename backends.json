@@ -196,9 +196,9 @@
     "ghostty-native": {
       "package": "@termless/ghostty-native",
       "rendering": "parser-only",
-      "$comment": "Rendering: https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/terminal/render.zig#L17-L38 (RenderState feeds external renderers)",
+      "$comment": "Rendering: https://github.com/ghostty-org/ghostty/blob/vt-1.1.0/src/terminal/render.zig#L17-L38 (RenderState feeds external renderers)",
       "upstream": "github:ghostty-org/ghostty",
-      "upstreamVersion": "1.4.0",
+      "upstreamVersion": "1.1.0",
       "type": "native",
       "default": false,
       "requiresBuild": "Zig 0.17.0+ (via nix)",

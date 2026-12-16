@@ -812,7 +812,7 @@ fn readCellAt(handle: *TerminalHandle, row: u32, col: u16) JsCell {
         const sty = page.styles.get(page.memory, cell.style_id);
 
         // Extract foreground color
-        switch (sty.fg_color) {
+        switch (sty.fg_color.value()) {
             .rgb => |rgb| {
                 fg_r = rgb.r;
                 fg_g = rgb.g;
@@ -829,7 +829,7 @@ fn readCellAt(handle: *TerminalHandle, row: u32, col: u16) JsCell {
         }
 
         // Extract background color
-        switch (sty.bg_color) {
+        switch (sty.bg_color.value()) {
             .rgb => |rgb| {
                 bg_r = rgb.r;
                 bg_g = rgb.g;
@@ -844,7 +844,7 @@ fn readCellAt(handle: *TerminalHandle, row: u32, col: u16) JsCell {
             .none => {},
         }
 
-        switch (sty.underline_color) {
+        switch (sty.underline_color.value()) {
             .rgb => |rgb| {
                 ul_r = rgb.r;
                 ul_g = rgb.g;
