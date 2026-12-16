@@ -863,3 +863,30 @@ describeNative("mouse encoding", () => {
     expect(seen).not.toHaveBeenCalled()
   })
 })
+
+/**
+ * #45555 part 2: alacritty_terminal's `kitty_keyboard` option was left at its default (false), so the engine returned
+ * early from `CSI ? u` and never answered or applied the flags. It is on in `native/src/lib.rs`; this pins the
+ * observable behaviour the terminfo `input.csi-u` probe asks for.
+ */
+describeNative("kitty keyboard protocol (#45555)", () => {
+  test("answers the flags query, applies a push, and pops back", () => {
+    const backend = createBackend()
+    const replies: string[] = []
+    backend.onResponse = (data) => replies.push(new TextDecoder().decode(data))
+    try {
+      feedText(backend, "\x1b[?u")
+      expect(replies, "the engine answers only when kitty_keyboard is on").toEqual(["\x1b[?0u"])
+      replies.length = 0
+      feedText(backend, "\x1b[>1u")
+      feedText(backend, "\x1b[?u")
+      expect(replies, "flag 1 (disambiguate) after the push").toEqual(["\x1b[?1u"])
+      replies.length = 0
+      feedText(backend, "\x1b[<u")
+      feedText(backend, "\x1b[?u")
+      expect(replies, "the pop returns to no flags").toEqual(["\x1b[?0u"])
+    } finally {
+      backend.destroy()
+    }
+  })
+})
