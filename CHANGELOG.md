@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.1 - 2026-12-16
+
+### Fixed
+
+- The xterm.js, Kitty and native Ghostty adapter declarations name the files
+  their 0.15.0 packages ship. The release wrote them before the last edits to
+  each `backend.ts` (and Kitty's `diagnostics.ts`), so the declared blob OIDs
+  did not match the published sources and a checkout-identity check refused
+  those three libraries. One test now rebuilds every adapter package's
+  declaration from the files on disk, so a release cannot ship a stale one again.
+
+### Changed
+
+- Version bump: all eighteen Termless packages now use matching 0.15.1 versions
+  and sibling ranges.
+
 ## 0.15.0 - 2026-12-16
 
 ### Added
