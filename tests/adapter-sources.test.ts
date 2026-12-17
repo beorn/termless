@@ -4,6 +4,7 @@
  * @level l0
  * @consumer Every consumer that verifies an adapter's declared sources; Terminfo's library identity check does.
  * @testonly none
+ * @reach fs-walk vendor/termless/packages/**
  */
 import { describe, expect, test } from "vitest"
 import { createHash } from "node:crypto"
