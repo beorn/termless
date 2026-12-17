@@ -18,8 +18,7 @@ const declarations = readdirSync(join(repo, "packages"), { withFileTypes: true }
   .map((entry) => join("packages", entry.name, "src", "adapter-sources.ts"))
   .filter((path) => existsSync(join(repo, path)))
 
-const blobOid = (bytes: Buffer) =>
-  createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex")
+const blobOid = (bytes: Buffer) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex")
 
 describe("adapter source declarations", () => {
   test("every adapter package ships one", () => {
