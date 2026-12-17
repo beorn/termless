@@ -6,11 +6,11 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/kitty/src/backend.ts",
-      blobOid: "ae630fc21b5aede0ea6686cb7e2b5a5df75bf1c9",
+      blobOid: "7b0d08f9d6e8e71c02d36429156015bac262eb99",
     },
     {
       path: "packages/kitty/src/diagnostics.ts",
-      blobOid: "31294d98157cd84877259a32d988d7dd64687d40",
+      blobOid: "d1c49d63e55be0f1b73bd88c0b05bf110c6c4fe0",
     },
     {
       path: "packages/kitty/build/bridge.py",
