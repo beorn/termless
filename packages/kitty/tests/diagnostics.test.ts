@@ -26,6 +26,12 @@ describe("kitty's native diagnostic wording", () => {
     expect(read("Ignoring OSC 60/61")).toEqual(osc("60", "61"))
   })
 
+  test("reads a rejection kitty words with prose and no comma", () => {
+    // Kitty 0.51.1 drops OSC 440 this way; without the reader a row that decided a No read as To do (#45555).
+    expect(read("Ignoring OSC 440 used for audio by mintty")).toEqual(osc("440"))
+    expect(read("Ignoring OSC 113 used for pointer foreground")).toEqual(osc("113"))
+  })
+
   test("reads the CSI shape", () => {
     expect(read("Unknown CSI ( sequence with start and end modifiers: '1' '2'")).toEqual([{ kind: "csi", code: "12(" }])
     expect(read("Unknown CSI ( sequence with start and end modifiers: '\0' '2'")).toEqual([{ kind: "csi", code: "2(" }])
@@ -37,6 +43,8 @@ describe("kitty's native diagnostic wording", () => {
       "Unknown OSC escape code: 10x",
       "Ignoring OSC 52x, unsupported",
       "Ignoring OSC 5/x, unsupported",
+      // Prose is allowed to trail the list, never to carry digits of its own.
+      "Ignoring OSC 440 used 2 times",
     ]) {
       // The same unreadable row throws on every read: a later measurement never sees a list that looks complete.
       expect(() => read(message), message).toThrow(/wording changed/u)

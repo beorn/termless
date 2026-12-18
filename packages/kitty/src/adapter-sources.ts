@@ -10,7 +10,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/kitty/src/diagnostics.ts",
-      blobOid: "d1c49d63e55be0f1b73bd88c0b05bf110c6c4fe0",
+      blobOid: "9d01171cda9fab58b1b823bb63dc91a827deb8b1",
     },
     {
       path: "packages/kitty/build/bridge.py",
