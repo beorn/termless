@@ -2,10 +2,12 @@
  * Kitty's native diagnostic-parser rows as unhandled-sequence reports (#45555).
  *
  * Kitty 0.51.1 words a rejection in four shapes we know: "Unknown OSC escape code: 113", the same with a payload after
- * ";", "Ignoring OSC 633, use by Windows Terminal…" for codes kitty deliberately drops, and its CSI modifier form. A
- * rejection naming several codes ("Ignoring OSC 5/105", "6/106", "13,14,15,16 and 18", "60/61") is one message for all
- * of them. A code is reported only when its whole parameter is digits: "1a0" or "52x" is not code 1 or 52, it is a
- * wording we do not know, and the guard below throws on it every time instead of quietly reporting a wrong number.
+ * ";", "Ignoring OSC 633, use by Windows Terminal…" for codes kitty deliberately drops, the same with prose and no
+ * comma ("Ignoring OSC 440 used for audio by mintty"), and its CSI modifier form. A rejection naming several codes
+ * ("Ignoring OSC 5/105", "6/106", "13,14,15,16 and 18", "60/61") is one message for all of them. A code is reported
+ * only when its whole parameter is digits and any prose after it holds no digits: "1a0" or "52x" is not code 1 or 52,
+ * it is a wording we do not know, and the guard below throws on it every time instead of quietly reporting a wrong
+ * number.
  */
 
 export interface UnhandledSequence {
@@ -22,6 +24,19 @@ const REJECTION = /^(?:Unknown OSC|Ignoring OSC|Unknown CSI)\b/u
 function codes(parameter: string): string[] | undefined {
   const parts = parameter.split(/\s*(?:\/|,|\band\b)\s*/u)
   return parts.every((part) => /^[0-9]+$/u.test(part)) ? parts : undefined
+}
+
+/**
+ * The code list at the front of an "Ignoring OSC" parameter, with trailing prose allowed only when it starts on a
+ * boundary and holds no digits: kitty drops OSC 440 as "Ignoring OSC 440 used for audio by mintty". A parameter whose
+ * prose starts on the code itself ("52x", "5/x") is a wording we do not know and yields nothing, so the caller throws.
+ */
+function leadingCodes(parameter: string): string[] | undefined {
+  const list = /^\s*([0-9]+(?:\s*(?:\/|,|\band\b)\s*[0-9]+)*)(.*)$/u.exec(parameter)
+  if (!list) return undefined
+  const rest = list[2]!
+  if (rest !== "" && (!/^[\s,;]/u.test(rest) || /[0-9]/u.test(rest))) return undefined
+  return codes(list[1]!)
 }
 
 /**
@@ -44,9 +59,9 @@ export function unhandledFromDiagnostic(version: string, message: string): Unhan
     const parsed = codes(unknown[1]!)
     if (parsed) return parsed.map((code) => ({ kind: "osc" as const, code }))
   }
-  const ignoring = /^Ignoring OSC (.+?)(?:, .*)?$/u.exec(message)
+  const ignoring = /^Ignoring OSC (.*)$/u.exec(message)
   if (ignoring) {
-    const parsed = codes(ignoring[1]!)
+    const parsed = leadingCodes(ignoring[1]!)
     if (parsed) return parsed.map((code) => ({ kind: "osc" as const, code }))
   }
   const csi = /^Unknown CSI (.) sequence with start and end modifiers: '(.)' '(.)'$/u.exec(message)
