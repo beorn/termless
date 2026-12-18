@@ -44,7 +44,7 @@
         "upng-js": "2.1.0",
       },
       "peerDependencies": {
-        "@termless/ghostty": "^0.15.1",
+        "@termless/ghostty": "^0.15.2",
         "node-pty": ">=1.0.0",
       },
       "optionalPeers": [
@@ -54,17 +54,17 @@
     },
     "packages/alacritty": {
       "name": "@termless/alacritty",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "devDependencies": {
         "@napi-rs/cli": "3.12.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/cli": {
       "name": "@termless/cli",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "bin": {
         "termless": "./bin/termless.ts",
       },
@@ -80,11 +80,11 @@
         "zod": "4.6.7",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
-        "@termless/ghostty": "^0.15.1",
-        "@termless/peekaboo": "^0.15.1",
-        "@termless/vt100": "^0.15.1",
-        "@termless/xtermjs": "^0.15.1",
+        "@termless/core": "^0.15.2",
+        "@termless/ghostty": "^0.15.2",
+        "@termless/peekaboo": "^0.15.2",
+        "@termless/vt100": "^0.15.2",
+        "@termless/xtermjs": "^0.15.2",
         "playwright": "^1.59.0",
       },
       "optionalPeers": [
@@ -96,70 +96,70 @@
     },
     "packages/ghostty": {
       "name": "@termless/ghostty",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "@napi-rs/canvas": "1.2.1",
         "ghostty-web": "0.4.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/ghostty-native": {
       "name": "@termless/ghostty-native",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/kitty": {
       "name": "@termless/kitty",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/libvterm": {
       "name": "@termless/libvterm",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/peekaboo": {
       "name": "@termless/peekaboo",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
-        "@termless/vterm": "^0.15.1",
+        "@termless/core": "^0.15.2",
+        "@termless/vterm": "^0.15.2",
       },
     },
     "packages/swash-render": {
       "name": "@termless/swash-render",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "devDependencies": {
         "@napi-rs/cli": "3.12.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/termless": {
       "name": "termless",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "@termless/core": "workspace:*",
       },
     },
     "packages/viterm": {
       "name": "@termless/test",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "optionalDependencies": {
         "@napi-rs/canvas": "1.2.1",
         "@resvg/resvg-js": "2.6.2",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
         "playwright": "^1.59.0",
         "vitest": "^5.0.0",
       },
@@ -169,34 +169,34 @@
     },
     "packages/vt100": {
       "name": "@termless/vt100",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "vt100.js": "0.17.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/vt100-rust": {
       "name": "@termless/vt100-rust",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/vt220": {
       "name": "@termless/vt220",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "vt220.js": "0.17.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/vterm": {
       "name": "@termless/vterm",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "vterm.js": "0.17.0",
       },
@@ -204,35 +204,35 @@
         "@termless/xtermjs": "workspace:*",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/web-player": {
       "name": "@termless/web-player",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "@xterm/xterm": "6.0.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/wezterm": {
       "name": "@termless/wezterm",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
       },
     },
     "packages/xtermjs": {
       "name": "@termless/xtermjs",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "dependencies": {
         "@xterm/addon-unicode11": "0.9.0",
         "@xterm/headless": "6.0.0",
       },
       "peerDependencies": {
-        "@termless/core": "^0.15.1",
+        "@termless/core": "^0.15.2",
         "silvery": ">=0.27.0 <1.0.0",
       },
       "optionalPeers": [
@@ -1514,6 +1514,8 @@
     "@shikijs/primitive/@shikijs/types": ["@shikijs/types@4.4.3", "", { "dependencies": { "@shikijs/vscode-textmate": "^10.0.2", "@types/hast": "^3.0.5" } }, "sha512-UEJxmRR++MAGR6hugn0vgVS2W/6lWAts84FFSrnlH9sP0LNol7E5+NQ792pH8liWUhyMyjhTgSUH3k7iD7tc5g=="],
 
     "@silvery/syntax/shiki": ["shiki@4.4.3", "", { "dependencies": { "@shikijs/core": "4.4.3", "@shikijs/engine-javascript": "4.4.3", "@shikijs/engine-oniguruma": "4.4.3", "@shikijs/langs": "4.4.3", "@shikijs/themes": "4.4.3", "@shikijs/types": "4.4.3", "@shikijs/vscode-textmate": "^10.0.2", "@types/hast": "^3.0.5" } }, "sha512-Mb/GvXPHBAXdgGIcnfU5L3ldpn1XcxrGkPHwqgRx17/I2XRfqlFKk2vGkHWINn1kdXvzJZeuO3is6I9KLPFm0g=="],
+
+    "@termless/cli/@termless/vterm": ["@termless/vterm@0.15.1", "", { "dependencies": { "vterm.js": "0.17.0" }, "peerDependencies": { "@termless/core": "^0.15.1" } }, "sha512-fNwq16HSOvkZyBlUMfyOvPPgn9ff8fJuujLtE4nVC/EFngcc6iDzH5J8IVwiAV/I5tHbEROJN69/MOwfmywpfQ=="],
 
     "@termless/core/ghostty-web": ["ghostty-web@file:vendor/ghostty-web", {}],
 

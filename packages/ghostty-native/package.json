@@ -1,6 +1,6 @@
 {
   "name": "@termless/ghostty-native",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "description": "Native Ghostty backend for termless — Ghostty VT Zig module via napigen N-API bindings",
   "keywords": [
     "ghostty",
@@ -47,7 +47,7 @@
     "build": "bash build/build.sh && tsdown"
   },
   "peerDependencies": {
-    "@termless/core": "^0.15.1"
+    "@termless/core": "^0.15.2"
   },
   "tsdown": {
     "clean": true,

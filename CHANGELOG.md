@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.15.2 - 2026-12-18
+
+### Fixed
+
+- Kitty's diagnostic reader reads the rejection Kitty 0.51.1 words with prose
+  and no comma ("Ignoring OSC 440 used for audio by mintty"). OSC 113, 114 and
+  440 report as unhandled again instead of falling back to To do, and a
+  parameter whose prose starts on the code itself ("52x", "5/x") still throws.
+
+### Changed
+
+- Version bump: all eighteen Termless packages now use matching 0.15.2 versions
+  and sibling ranges.
+
 ## 0.15.1 - 2026-12-16
 
 ### Fixed
