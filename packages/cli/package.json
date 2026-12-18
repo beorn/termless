@@ -50,11 +50,11 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/canvas": "1.2.1",
     "@resvg/resvg-js": "2.6.2",
-    "@silvery/commander": "^0.30.0",
+    "@silvery/commander": "0.31.1",
     "@termless/vterm": "0.15.1",
     "loggily": "0.14.0",
     "react": "19.3.1",
-    "silvery": "0.30.0",
+    "silvery": "0.31.1",
     "zod": "4.6.7"
   },
   "peerDependencies": {
