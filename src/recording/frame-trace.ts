@@ -31,6 +31,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { writeViewer } from "../view/viewer.ts"
 import { fingerprintFromCanvas, traceToRecording } from "./frame-trace-recording.ts"
+import { dropLink } from "./native/inside.ts"
 import { TTY_FORMAT_VERSION, type TtyManifest } from "./native/tty-format.ts"
 import type { Recording } from "./recording.ts"
 import type { ScreenshotOptions, TestTerminal } from "../terminal/types.ts"
@@ -370,6 +371,7 @@ export function createFrameTracer(terminal: TestTerminal, options: FrameTraceOpt
   }
   const indexFile = join(dir, "index.jsonl")
   // Truncate any prior index for this dir.
+  dropLink(indexFile)
   appendFileSync(indexFile, "", { flag: "w" })
 
   // The trace directory is a live `.tty` bundle: the manifest declares the
@@ -390,6 +392,7 @@ export function createFrameTracer(terminal: TestTerminal, options: FrameTraceOpt
       members: live ? [] : [member],
       ...(live ? { tail: member } : {}),
     }
+    dropLink(join(dir, "manifest.json"))
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
   }
   writeTraceManifest(true)
@@ -447,6 +450,7 @@ export function createFrameTracer(terminal: TestTerminal, options: FrameTraceOpt
         // directory the caller has already removed.
         if (stopped) return
         const fname = `${padSeq(seq)}.png`
+        dropLink(join(dir, fname))
         await writeFile(join(dir, fname), png)
         pngRelPath = fname
         renderMs = +(performance.now() - renderStart).toFixed(2)
@@ -462,6 +466,7 @@ export function createFrameTracer(terminal: TestTerminal, options: FrameTraceOpt
       const png = await renderFn(terminal)
       if (stopped) return
       const fname = `${padSeq(seq)}.png`
+      dropLink(join(dir, fname))
       await writeFile(join(dir, fname), png)
       pngRelPath = fname
       renderMs = +(performance.now() - renderStart).toFixed(2)

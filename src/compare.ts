@@ -28,6 +28,7 @@
 
 import { spawnSync } from "node:child_process"
 
+import { dropLink } from "./recording/native/inside.ts"
 import type { CanvasTheme, RenderOptions, RenderMeta } from "./render/canvas-types.ts"
 
 import type { TestTerminal, SvgScreenshotOptions } from "./terminal/types.ts"
@@ -254,6 +255,7 @@ export async function captureCrossRenderer(
     const svgPngPath = join(options.saveTo, "svg.svg") // SVG kept as XML for now
     const peekPath = join(options.saveTo, "peekaboo.png")
     const reportPath = join(options.saveTo, "report.json")
+    for (const path of [canvasPath, svgPngPath, peekPath, reportPath]) dropLink(path)
     writeFileSync(canvasPath, canvasBytes)
     writeFileSync(svgPngPath, svgString, "utf-8")
     if (peekabooBytes) writeFileSync(peekPath, peekabooBytes)

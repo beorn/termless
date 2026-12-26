@@ -1108,7 +1108,7 @@ async function recordAction(
       theme: opts.theme,
       onScreenshot: (png, path) => {
         const outPath = path ?? opts.output?.[0] ?? "screenshot.png"
-        if (outPath !== opts.output?.[0]) dropLink(resolve(outPath))
+        if (path === undefined && opts.output?.[0] === undefined) dropLink(resolve(outPath))
         const dir = dirname(resolve(outPath))
         mkdirSync(dir, { recursive: true })
         writeFileSync(resolve(outPath), png)

@@ -715,7 +715,7 @@ export async function playAction(
     theme: opts.theme,
     onScreenshot: (png, path) => {
       const outPath = path ?? firstOutput ?? "screenshot.png"
-      if (outPath !== firstOutput) dropLink(resolve(outPath))
+      if (path === undefined && firstOutput === undefined) dropLink(resolve(outPath))
       const dir = dirname(resolve(outPath))
       mkdirSync(dir, { recursive: true })
       writeFileSync(resolve(outPath), png)

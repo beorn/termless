@@ -202,6 +202,29 @@ describe("native Recording playback source", () => {
     }
   })
 
+  it("records frames into a received folder without following its links", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
+    try {
+      captureConsole()
+      const frames = join(dir, "t.frames")
+      mkdirSync(frames)
+      const names = ["index.jsonl", "manifest.json", "00001.png"]
+      for (const name of names) {
+        writeFileSync(join(dir, `mine-${name}`), "mine")
+        symlinkSync(join(dir, `mine-${name}`), join(frames, name))
+      }
+      writeFileSync(join(dir, "f.tape"), `Set Frames "${frames}"\nType "hi"\nSleep 200ms\n`)
+      await playAction(join(dir, "f.tape"), { speed: 0 })
+      for (const name of names) {
+        expect(lstatSync(join(frames, name)).isFile(), name).toBe(true)
+        expect(readFileSync(join(dir, `mine-${name}`), "utf8"), name).toBe("mine")
+      }
+    } finally {
+      // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("auto replays a .tty recording from non-empty commands without fallback disclosure", async () => {
     const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
     try {
