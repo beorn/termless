@@ -721,7 +721,7 @@ export function screenshotSvg(terminal: Terminal, options?: SvgScreenshotOptions
 
   // Outer margin fill
   if (margin > 0 && marginFill) {
-    parts.push(`<rect width="100%" height="100%" fill="${marginFill}"/>`)
+    parts.push(`<rect width="100%" height="100%" fill="${escapeXml(marginFill)}"/>`)
   }
 
   // Drop shadow — a rounded rect matching the window outline, blurred via the

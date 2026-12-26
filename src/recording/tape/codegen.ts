@@ -25,6 +25,7 @@
  */
 
 import type { Command, Recording } from "../recording.ts"
+import { parseTape, type TapeCommand } from "./parser.ts"
 
 /** Options for {@link generateTape}. */
 export interface GenerateTapeOptions {
@@ -41,9 +42,70 @@ export interface GenerateTapeOptions {
    * dropped. Default: 250_000 (250ms).
    */
   sleepThresholdMicros?: number
+  /**
+   * `true` only for a recording you made yourself. A tape can start a program
+   * and choose where files go, so by default a recording that asks for that is
+   * refused. Default: `false`.
+   */
+  trusted?: boolean
 }
 
 const DEFAULT_SLEEP_THRESHOLD = 250_000
+
+/**
+ * What a recording may set: its size, its looks and its speed. Everything else
+ * is refused, so a setting added later is refused until it is listed here.
+ */
+const RECORDING_SETTINGS = new Set([
+  "Width",
+  "Height",
+  "FontSize",
+  "FontFamily",
+  "LetterSpacing",
+  "LineHeight",
+  "Theme",
+  "Padding",
+  "Margin",
+  "MarginFill",
+  "BorderRadius",
+  "Shadow",
+  "WindowBar",
+  "WindowBarSize",
+  "WindowTitle",
+  "CursorBlink",
+  "Framerate",
+  "PlaybackSpeed",
+  "TypingSpeed",
+])
+const RECORDING_COMMANDS = new Set<TapeCommand["type"]>(["type", "key", "ctrl", "alt", "sleep"])
+const COLOUR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/]+\))$/i
+
+/** Why a recording may not contain this command, or null when it may. */
+function refusal(cmd: TapeCommand): string | null {
+  if (cmd.type === "set") {
+    if (!RECORDING_SETTINGS.has(cmd.key)) return JSON.stringify(`Set ${cmd.key}`)
+    return cmd.key === "MarginFill" && !COLOUR.test(cmd.value)
+      ? '"Set MarginFill" with something that is no colour'
+      : null
+  }
+  if (cmd.type === "screenshot") return cmd.path === undefined ? null : '"Screenshot" with a path'
+  return RECORDING_COMMANDS.has(cmd.type) ? null : `"${cmd.type}"`
+}
+
+/**
+ * Judges what the parser reads out of the generated lines, not the commands
+ * they came from, so nothing gets past by the way it is written.
+ */
+function assertHarmless(lines: string[]): void {
+  for (const cmd of parseTape(lines.join("\n")).commands) {
+    const why = refusal(cmd)
+    if (why !== null) {
+      throw new Error(
+        `generateTape: this recording contains ${why}. A recording may only type into the terminal and set its size, looks and speed. To start a program or to choose where files go, use your own .tape for that.`,
+      )
+    }
+  }
+}
 
 /** Quote a string for the `.tape` `Type "..."` / `Set k "v"` syntax. */
 function quote(s: string): string {
@@ -86,7 +148,9 @@ function commandToLines(cmd: Command): string[] {
  * Generate best-effort `.tape` source text from a {@link Recording}.
  *
  * @throws {Error} when the recording carries no `commands` track — there is
- *   no intent to serialize.
+ *   no intent to serialize; when a command contains a line break, which a tape
+ *   cannot hold; and, unless `trusted`, when it would start a program or
+ *   choose where files go.
  */
 export function generateTape(recording: Recording, options?: GenerateTapeOptions): string {
   const commands = recording.commands
@@ -96,9 +160,9 @@ export function generateTape(recording: Recording, options?: GenerateTapeOptions
   const emitDimensions = options?.emitDimensions ?? true
   const sleepThreshold = options?.sleepThresholdMicros ?? DEFAULT_SLEEP_THRESHOLD
 
+  const head = ["# Generated from a termless Recording — lossy, best-effort."]
+  if (options?.output !== undefined) head.push(`Output ${options.output}`)
   const lines: string[] = []
-  lines.push("# Generated from a termless Recording — lossy, best-effort.")
-  if (options?.output !== undefined) lines.push(`Output ${options.output}`)
   if (emitDimensions) {
     lines.push(`Set Width ${recording.cols}`)
     lines.push(`Set Height ${recording.rows}`)
@@ -118,5 +182,10 @@ export function generateTape(recording: Recording, options?: GenerateTapeOptions
     prevAt = cmd.at
   }
 
-  return lines.join("\n") + "\n"
+  if (lines.some((line) => line.includes("\n"))) {
+    throw new Error("generateTape: a command of this recording contains a line break, which a .tape cannot hold")
+  }
+  if (options?.trusted !== true) assertHarmless(lines)
+
+  return [...head, ...lines].join("\n") + "\n"
 }

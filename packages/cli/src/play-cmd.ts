@@ -36,6 +36,7 @@ import { overlayKeystroke } from "../../../src/recording/tape/overlay.ts"
 import { resolveTheme } from "../../../src/recording/tape/themes.ts"
 import type { AnimationFrame } from "../../../src/view/animation-types.ts"
 import type { SvgScreenshotOptions, WindowBar } from "../../../src/terminal/types.ts"
+import { withPlainErrors } from "./plain-error.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 
 /** Read all of stdin as a string. */
@@ -839,6 +840,6 @@ export function registerPlayCommand(program: Command): void {
       return
     }
     const { file, ...rest } = opts
-    await playAction(file, rest)
+    await withPlainErrors(() => playAction(file, rest))
   })
 }

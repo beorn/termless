@@ -25,12 +25,17 @@ import {
   backend as resolveBackend,
   compareCanvas,
   compareTape,
+  generateTape,
+  isTtyPath,
+  isTtyzPath,
+  readRecording,
   type CanvasBackendSpec,
   type CompareMode,
 } from "@termless/core"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
+import { withPlainErrors } from "./plain-error.ts"
 import { compareSeparateOutputDir, resolveBackendNames, writeComparisonOutput } from "./play-cmd.ts"
 
 const parseNum = (v: string) => parseInt(v, 10)
@@ -66,7 +71,10 @@ export interface CompareCliOpts {
  * @param opts Compare options — backends, mode, output, dimensions.
  */
 export async function compareAction(file: string, opts: CompareCliOpts): Promise<void> {
-  const source = file === "-" ? await readStdin() : readFileSync(resolve(file), "utf-8")
+  let source: string
+  if (file === "-") source = await readStdin()
+  else if (isTtyPath(file) || isTtyzPath(file)) source = generateTape(readRecording(resolve(file)))
+  else source = readFileSync(resolve(file), "utf-8")
   const tape = parseTape(source)
 
   const backends = resolveBackendNames(opts.backend)
@@ -188,12 +196,15 @@ export function registerCompareCommand(program: Command): void {
       cmd.outputHelp()
       return
     }
-    await compareAction(opts.file, {
-      backend: opts.backend as string | undefined,
-      mode: opts.mode as string | undefined,
-      output: opts.output as string | undefined,
-      cols: (opts.cols as number) || undefined,
-      rows: (opts.rows as number) || undefined,
-    })
+    const { file } = opts
+    await withPlainErrors(() =>
+      compareAction(file, {
+        backend: opts.backend as string | undefined,
+        mode: opts.mode as string | undefined,
+        output: opts.output as string | undefined,
+        cols: (opts.cols as number) || undefined,
+        rows: (opts.rows as number) || undefined,
+      }),
+    )
   })
 }

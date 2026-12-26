@@ -11,6 +11,7 @@ import { describe, test, expect } from "vitest"
 import { parseTape } from "../../src/recording/tape/parser.ts"
 import { compileTape, compileTapeSource } from "../../src/recording/tape/compile.ts"
 import { generateTape } from "../../src/recording/tape/codegen.ts"
+import { createRecording, micros, type Command } from "../../src/recording/recording.ts"
 
 const SAMPLE = `
 # a sample tape
@@ -80,7 +81,7 @@ describe("compileTape — .tape → Recording (commands track)", () => {
 describe("generateTape — Recording → .tape (lossy codegen)", () => {
   test("round-trips a tape's commands through Recording (lossy — kinds + payloads survive)", () => {
     const { recording } = compileTapeSource(SAMPLE)
-    const regenerated = generateTape(recording)
+    const regenerated = generateTape(recording, { trusted: true })
     const reparsed = parseTape(regenerated)
     const { recording: recording2 } = compileTape(reparsed)
     // Dimensions survive the round-trip exactly.
@@ -117,5 +118,63 @@ describe("generateTape — Recording → .tape (lossy codegen)", () => {
       provenance: { reproducible: true },
     }
     expect(() => generateTape(ioOnly)).toThrow(/no commands track/)
+  })
+
+  describe("a recording from somebody else", () => {
+    const at = micros(0)
+    const tapeOf = (...commands: Command[]) =>
+      generateTape(createRecording({ cols: 80, rows: 24, durationMicros: micros(0), commands }))
+
+    test.each<[string, Command, RegExp]>([
+      ["a shell", { kind: "set", at, key: "Shell", value: "bash" }, /"Set Shell".*own \.tape/],
+      ["a frames folder", { kind: "set", at, key: "Frames", value: "/tmp/x" }, /"Set Frames".*own \.tape/],
+      ["a picture path", { kind: "screenshot", at, path: "/tmp/x.png" }, /"Screenshot" with a path.*own \.tape/],
+      ["a setting nobody knows", { kind: "set", at, key: "NewThing", value: "1" }, /"Set NewThing"/],
+      ["a shell written as a key", { kind: "key", at, key: "Set Shell bash" }, /"Set Shell"/],
+      ["a shell written in small letters", { kind: "key", at, key: "set Shell bash" }, /"Set Shell"/],
+      ["a shell behind a setting's name", { kind: "set", at, key: "Shell bash #", value: "" }, /"Set Shell"/],
+      ["another file", { kind: "key", at, key: "Source /tmp/x.tape" }, /"source"/],
+      [
+        "a margin that is no colour",
+        { kind: "set", at, key: "MarginFill", value: 'red"/><script>' },
+        /MarginFill.*colour/,
+      ],
+    ])("refuses %s", (_name, command, message) => {
+      expect(() => tapeOf(command)).toThrow(message)
+    })
+
+    test.each<[string, Command]>([
+      ["typed text", { kind: "type", at, text: "hi\nSet Shell bash" }],
+      ["a key", { kind: "key", at, key: "Enter\nSet Shell bash" }],
+      ["a setting", { kind: "set", at, key: "Theme", value: "x\nSet Shell bash" }],
+      ["a size", { kind: "resize", at, cols: "80\nSet Shell bash" as unknown as number, rows: 24 }],
+    ])("refuses a line break in %s, even in a trusted recording", (_name, command) => {
+      expect(() => tapeOf(command)).toThrow(/line break/)
+      const recording = createRecording({ cols: 80, rows: 24, durationMicros: micros(0), commands: [command] })
+      expect(() => generateTape(recording, { trusted: true })).toThrow(/line break/)
+    })
+
+    test("keeps typing, keys, sizes and looks", () => {
+      const source = [
+        "Set FontSize 14",
+        "Set FontFamily Mono",
+        "Set Theme dracula",
+        "Set Padding 10",
+        "Set WindowBar colorful",
+        "Set MarginFill #336699",
+        "Set PlaybackSpeed 2",
+        'Type "echo Set Shell bash"',
+        "Enter",
+        "Ctrl+c",
+        "Alt+x",
+        "Sleep 2s",
+        "Screenshot",
+      ].join("\n")
+      const tape = parseTape(generateTape(compileTapeSource(source).recording))
+      expect(tape.settings).toMatchObject({ FontSize: "14", Theme: "dracula", MarginFill: "#336699" })
+      expect(new Set(tape.commands.map((command) => command.type))).toEqual(
+        new Set(["set", "type", "key", "ctrl", "alt", "sleep", "screenshot"]),
+      )
+    })
   })
 })

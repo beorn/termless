@@ -429,6 +429,12 @@ describe("screenshotSvg", () => {
     expect(svg).toContain(`fill="#1a1a2e"`)
   })
 
+  test("marginFill can't add elements to the picture", () => {
+    const term = createMockReadable(["Hi"])
+    const svg = screenshotSvg(term, { margin: 10, marginFill: 'red"/><script>1</script><rect fill="red' })
+    expect(svg).not.toContain("<script")
+  })
+
   test("combined padding + borderRadius + windowBar + margin", () => {
     const term = createMockReadable(["Hi"])
     const svg = screenshotSvg(term, {

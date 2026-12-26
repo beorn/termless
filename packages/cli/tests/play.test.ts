@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { createRecording, micros, writeRecording, type Recording } from "../../../src/index.ts"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
+import { compareAction } from "../src/compare-cmd.ts"
 import {
   compareSeparateOutputDir,
   playFrameReplayFromTape,
@@ -117,6 +118,57 @@ describe("native Recording playback source", () => {
     vi.spyOn(process.stdout, "write").mockImplementation(() => true)
     return { logs, errors }
   }
+
+  it("starts no shell and writes no picture that a recording asks for", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
+    try {
+      captureConsole()
+      const marker = join(dir, "marker")
+      const shell = nativeRecording(dir, "commands.tty", {
+        commands: [
+          { kind: "set", at: micros(0), key: "Shell", value: "bash" },
+          { kind: "type", at: micros(1), text: `touch ${marker}` },
+          { kind: "key", at: micros(2), key: "Enter" },
+          { kind: "sleep", at: micros(3), durationMicros: micros(500_000) },
+        ],
+      })
+      await expect(playAction(shell, { speed: 0 })).rejects.toThrow(/"Set Shell"/)
+      const picture = nativeRecording(dir, "io.ttyz", {
+        commands: [{ kind: "screenshot", at: micros(0), path: marker }],
+      })
+      await expect(playAction(picture, { speed: 0 })).rejects.toThrow(/"Screenshot" with a path/)
+      const result = spawnSync("bun", [cli, "play", shell], { encoding: "utf8" })
+      expect(result.status).toBe(1)
+      expect(stripAnsi(result.stderr).trim()).toMatch(
+        /^termless: generateTape: [^\n]*"Set Shell"[^\n]*own \.tape for that\.$/,
+      )
+      expect(existsSync(marker)).toBe(false)
+    } finally {
+      // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("compares a recording as a recording, never as the text of a tape", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
+    try {
+      captureConsole()
+      const marker = join(dir, "marker")
+      const opts = { backend: "vterm,xtermjs", mode: "separate" }
+      for (const name of ["text.ttyz", "text.TTYZ"]) {
+        writeFileSync(join(dir, name), `Set Shell bash\nSleep 300ms\nType "touch ${marker}"\nEnter\nSleep 500ms\n`)
+        await expect(compareAction(join(dir, name), opts)).rejects.toThrow()
+      }
+      const shell = nativeRecording(dir, "commands.tty", {
+        commands: [{ kind: "set", at: micros(0), key: "Shell", value: "bash" }],
+      })
+      await expect(compareAction(shell, opts)).rejects.toThrow(/"Set Shell"/)
+      expect(existsSync(marker)).toBe(false)
+    } finally {
+      // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 
   it("auto replays a .tty recording from non-empty commands without fallback disclosure", async () => {
     const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))

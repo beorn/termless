@@ -6,6 +6,7 @@ import type { Command } from "@silvery/commander"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
+import { withPlainErrors } from "./plain-error.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 
 export interface FrameTraceInspection {
@@ -103,7 +104,7 @@ export function registerInspectCommand(program: Command): void {
     .command("inspect")
     .description("Inspect a .tape bundle and its .frames sidecar")
     .argument("<file>", "Tape file to inspect")
-    .actionMerged((opts: { file: string }) => {
-      console.log(formatInspectSummary(inspectRecordingBundle(opts.file)))
-    })
+    .actionMerged((opts: { file: string }) =>
+      withPlainErrors(() => console.log(formatInspectSummary(inspectRecordingBundle(opts.file)))),
+    )
 }

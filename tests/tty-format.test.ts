@@ -23,7 +23,18 @@
  *  - zip: ZIP64 entry-count round-trip; per-member STORE for .png
  */
 import { describe, expect, test } from "vitest"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -235,6 +246,61 @@ describe(".tty/.ttyz — round-trips and encoding-blindness", () => {
       const resealed = join(dir, "b.ttyz")
       packRecording(unpacked, resealed)
       expect(readRecording(resealed)).toEqual(readRecording(unpacked))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test.each([
+    "../escaped.txt",
+    "a/../../escaped.txt",
+    "/proc/self/cwd/escaped.txt",
+    "..\\escaped.txt",
+    "C:/escaped.txt",
+    "a\0b",
+    "",
+    ".",
+    "a//b",
+  ])("refuses an archive with the name %j before it touches anything", (name) => {
+    const dir = tmp()
+    try {
+      const sealed = join(dir, "bad.ttyz")
+      const target = join(dir, "inner", "target")
+      mkdirSync(target, { recursive: true })
+      writeFileSync(join(target, "mine.txt"), "mine")
+      const bytes = new TextEncoder().encode("x")
+      writeFileSync(
+        sealed,
+        buildZip([
+          { path: "good.txt", bytes },
+          { path: name, bytes },
+        ]),
+      )
+      expect(() => unpackRecording(sealed, target)).toThrow(/unpackRecording: .*nothing was written/)
+      expect(readdirSync(dir, { recursive: true }).sort()).toEqual([
+        "bad.ttyz",
+        "inner",
+        "inner/target",
+        "inner/target/mine.txt",
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("an entry marked as a link becomes a plain file", () => {
+    const dir = tmp()
+    try {
+      const sealed = join(dir, "link.ttyz")
+      const zip = buildZip([{ path: "link", bytes: new TextEncoder().encode("/etc/hostname") }])
+      const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+      const central = view.getUint32(zip.length - 22 + 16, true)
+      view.setUint16(central + 4, 0x0314, true)
+      view.setUint32(central + 38, (0o120777 << 16) >>> 0, true)
+      writeFileSync(sealed, zip)
+      unpackRecording(sealed, join(dir, "out"))
+      expect(lstatSync(join(dir, "out", "link")).isFile()).toBe(true)
+      expect(readFileSync(join(dir, "out", "link"), "utf8")).toBe("/etc/hostname")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

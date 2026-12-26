@@ -10,11 +10,11 @@ export function openRecordingBundle(path: string) {
 
   if (existsSync(source) && statSync(source).isFile()) {
     rootDir = mkdtempSync(join(tmpdir(), "termless-view-"))
-    unpackRecording(source, rootDir)
     cleanup = () => rmSync(rootDir, { recursive: true, force: true })
   }
 
   try {
+    if (rootDir !== source) unpackRecording(source, rootDir)
     const result = readBundle(rootDir)
     const framesMember = result.manifest.members.find((member) => member.type === "frames")
     if (!framesMember) {

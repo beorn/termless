@@ -267,6 +267,11 @@ prints `replaying from io (no commands present)` and replays the io track.
 Forcing `commands` or `io` refuses when the requested track is absent or empty.
 Other input formats reject `--source` instead of silently ignoring it.
 
+A recording may type into the terminal and set its size, looks and speed. It may
+not start a program (`Set Shell`) or choose where files go (`Set Frames`, a
+`Screenshot` with a path): `play` refuses it. Use your own `.tape` for that, and
+play only tapes you trust.
+
 ## `termless compare` {#compare}
 
 Play one recording across two or more backends and diff the results — "does my

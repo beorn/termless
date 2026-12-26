@@ -27,6 +27,7 @@
 import type { Command } from "@silvery/commander"
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
+import { withPlainErrors } from "./plain-error.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 
 /** Parsed options for the `view` verb. */
@@ -112,10 +113,13 @@ export function registerViewCommand(program: Command): void {
       cmd.outputHelp()
       return
     }
-    await viewAction({
-      recording: opts.recording,
-      output: opts.output as string | undefined,
-      format: opts.format as string | undefined,
-    })
+    const { recording } = opts
+    await withPlainErrors(() =>
+      viewAction({
+        recording,
+        output: opts.output as string | undefined,
+        format: opts.format as string | undefined,
+      }),
+    )
   })
 }

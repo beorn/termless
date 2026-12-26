@@ -1337,15 +1337,29 @@ export function packRecording(dir: string, archivePath: string): void {
   writeFileSync(archivePath, buildZip(entries))
 }
 
+/** Whether an archive's entry name stays inside the folder it is unpacked into, on every system. */
+function staysInside(name: string): boolean {
+  return !/[\\\0]|^[a-z]:/i.test(name) && name.split("/").every((part) => part !== "" && part !== "." && part !== "..")
+}
+
 /**
  * Unseal a `.ttyz` archive back into a `.tty` bundle directory. The inverse
  * of {@link packRecording}; the destination is wiped and recreated.
+ *
+ * @throws {Error} when an entry's name would lead out of `dir`. All names are
+ *   checked before anything is removed or written.
  */
 export function unpackRecording(archivePath: string, dir: string): void {
   if (!existsSync(archivePath)) {
     throw new Error(`unpackRecording: ${archivePath} does not exist`)
   }
   const entries = parseZip(new Uint8Array(readFileSync(archivePath)))
+  const outside = entries.find((entry) => !staysInside(entry.path))
+  if (outside !== undefined) {
+    throw new Error(
+      `unpackRecording: ${archivePath} has an entry named ${JSON.stringify(outside.path)}, which is not a plain path inside the archive; nothing was written`,
+    )
+  }
   if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   for (const entry of entries) {
@@ -1361,10 +1375,10 @@ export function unpackRecording(archivePath: string, dir: string): void {
 
 /** Whether a path names the bundle (directory) encoding. */
 export function isTtyPath(path: string): boolean {
-  return basename(path).endsWith(".tty")
+  return basename(path).toLowerCase().endsWith(".tty")
 }
 
 /** Whether a path names the sealed (archive) encoding. */
 export function isTtyzPath(path: string): boolean {
-  return basename(path).endsWith(".ttyz")
+  return basename(path).toLowerCase().endsWith(".ttyz")
 }
