@@ -21,6 +21,8 @@
  *    carries a tail
  *  - fail-loud: reserved zstd-seekable and unknown encodings throw
  *  - zip: ZIP64 entry-count round-trip; per-member STORE for .png
+ *
+ * @reach fs-walk <fixture-only: lists only the bundle folder it makes with mkdtempSync>
  */
 import { describe, expect, test } from "vitest"
 import {
