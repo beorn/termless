@@ -29,6 +29,21 @@ import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const encoder = new TextEncoder()
+const iterm = (width: number, height: number, keys = "") => {
+  const picture = Buffer.alloc(54 + height * Math.ceil((width * 3) / 4) * 4)
+  picture.write("BM")
+  for (const [at, value] of [
+    [2, picture.length],
+    [10, 54],
+    [14, 40],
+    [18, width],
+    [22, height],
+  ] as const)
+    picture.writeUInt32LE(value, at)
+  picture.writeUInt16LE(1, 26)
+  picture.writeUInt16LE(24, 28)
+  return `\x1b]1337;File=inline=1${keys}:${picture.toString("base64")}\x07`
+}
 const encode = (s: string) => encoder.encode(s)
 
 let nativeBuildError: string | null = null
@@ -735,6 +750,25 @@ describe.skipIf(nativeBuildError !== null)(
       ["with an empty part to show", { cellWidth: 8, cellHeight: 16 }, "a=T,f=32,s=1,v=1,x=1,c=1", ""],
       ["over four billion columns", { cellWidth: 8, cellHeight: 16 }, "a=T,f=32,s=1,v=1,c=4000000000", ""],
       ["as sixel without a cell size", undefined, "", "\x1bPq#0;2;0;0;0#0~~\x1b\\"],
+      [
+        "that repeats four billion times",
+        { cellWidth: 8, cellHeight: 16 },
+        "",
+        `\x1bPq"1;1;8;6${"!4294967295~$".repeat(12)}\x1b\\`,
+      ],
+      [
+        "copied from outside itself",
+        { cellWidth: 8, cellHeight: 16 },
+        "",
+        "\x1b_Ga=t,i=1,f=32,s=1,v=1;AAAAAA==\x1b\\\x1b_Ga=c,i=1,r=1,c=1,x=5,y=5,X=5,Y=5\x1b\\",
+      ],
+      ["that misses both ways of fitting by a rounding", { cellWidth: 8, cellHeight: 16 }, "", iterm(300, 150)],
+      [
+        "stretched to two billion pixels",
+        { cellWidth: 8, cellHeight: 16 },
+        "",
+        iterm(1, 2, ";width=2147483647px;height=1px;preserveAspectRatio=0"),
+      ],
     ])("goes on after a picture %s", (_name, pixelGeometry, keys, sixel) => {
       backend.init({ cols: 20, rows: 5, ...(pixelGeometry === undefined ? {} : { pixelGeometry }) })
       backend.feed(encode(sixel || `\x1b_G${keys};AAAAAA==\x1b\\`))

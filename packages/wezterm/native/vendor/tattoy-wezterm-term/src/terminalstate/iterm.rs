@@ -1,3 +1,4 @@
+use std::convert::TryFrom;
 use crate::terminalstate::image::*;
 use crate::TerminalState;
 use ::image::imageops::FilterType;
@@ -65,23 +66,13 @@ impl TerminalState {
                 let width = info.width as usize;
                 let height = info.height as usize;
                 // but ensure that it fits
-                if width as usize > self.pixel_width || height as usize > self.pixel_height {
-                    let width = width as f32;
-                    let height = height as f32;
-                    let mut candidates = vec![];
-
-                    let x_scale = self.pixel_width as f32 / width;
-                    if height * x_scale <= self.pixel_height as f32 {
-                        candidates.push((self.pixel_width, (height * x_scale) as usize));
+                if width > self.pixel_width || height > self.pixel_height {
+                    // In whole numbers: with fractions both ways of fitting can miss by a rounding.
+                    if width * self.pixel_height >= height * self.pixel_width {
+                        (self.pixel_width, (height * self.pixel_width / width).max(1))
+                    } else {
+                        ((width * self.pixel_height / height).max(1), self.pixel_height)
                     }
-                    let y_scale = self.pixel_height as f32 / height;
-                    if width * y_scale <= self.pixel_width as f32 {
-                        candidates.push(((width * y_scale) as usize, self.pixel_height));
-                    }
-
-                    candidates.sort_by(|a, b| (a.0 * a.1).cmp(&(b.0 * b.1)));
-
-                    candidates.pop().unwrap()
                 } else {
                     (width, height)
                 }
@@ -101,6 +92,16 @@ impl TerminalState {
             (Some(w), Some(h)) => (w, h),
         };
 
+        // The program names this size: it can ask for far more than the picture itself has.
+        let (image_width, image_height) = (
+            u32::try_from(width).unwrap_or(u32::MAX),
+            u32::try_from(height).unwrap_or(u32::MAX),
+        );
+        if let Err(err) = check_image_dimensions(image_width, image_height) {
+            log::error!("{err:#}");
+            return;
+        }
+
         let downscaled = (width < info.width as usize) || (height < info.height as usize);
         let data = match (downscaled, info.format) {
             (true, ImageFormat::Gif)
@@ -113,9 +114,9 @@ impl TerminalState {
             }
             (true, _) => match ::image::load_from_memory(&image.data) {
                 Ok(im) => {
-                    let im = im.resize_exact(width as u32, height as u32, FilterType::CatmullRom);
+                    let im = im.resize_exact(image_width, image_height, FilterType::CatmullRom);
                     let data = im.into_rgba8().into_vec();
-                    ImageDataType::new_single_frame(width as u32, height as u32, data)
+                    ImageDataType::new_single_frame(image_width, image_height, data)
                 }
                 Err(_) => ImageDataType::EncodedFile(image.data),
             },
@@ -130,8 +131,8 @@ impl TerminalState {
         };
 
         if let Err(err) = self.assign_image_to_cells(ImageAttachParams {
-            image_width: width as u32,
-            image_height: height as u32,
+            image_width,
+            image_height,
             source_width: None,
             source_height: None,
             source_origin_x: 0,

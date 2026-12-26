@@ -62,7 +62,8 @@ impl TerminalState {
                 }
 
                 SixelData::Repeat { repeat_count, data } => {
-                    for _ in 0..*repeat_count {
+                    // What lies right of the picture isn't drawn: a count of four billion isn't walked.
+                    for _ in 0..(*repeat_count).min(width.saturating_sub(x)) {
                         emit_sixel(data, &foreground_color, x, y);
                         x += 1;
                     }

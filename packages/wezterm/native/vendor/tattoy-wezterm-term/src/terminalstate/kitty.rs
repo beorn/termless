@@ -781,8 +781,8 @@ impl TerminalState {
         let data = match transmit.compression {
             KittyImageCompression::None => data,
             KittyImageCompression::Deflate => {
-                miniz_oxide::inflate::decompress_to_vec_zlib(&data)
-                    .map_err(|e| anyhow::anyhow!("decompressing data: {:?}", e))?
+                miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&data, MAX_IMAGE_SIZE as usize)
+                    .map_err(|e| anyhow::anyhow!("decompressing data: {:?}", e.status))?
             }
         };
 
@@ -973,6 +973,10 @@ fn clip_view(
 
     let src_x = src_x.unwrap_or(0);
     let src_y = src_y.unwrap_or(0);
+    anyhow::ensure!(
+        src_x <= width && src_y <= height,
+        "the part to copy starts outside the {width}x{height} picture"
+    );
 
     let view_width = view_width.unwrap_or(width);
     let view_height = view_height.unwrap_or(height);

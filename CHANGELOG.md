@@ -9,9 +9,11 @@
   The kitty backend could delete shared memory the same way. Both now take a
   picture's data only from the output itself and answer anything else with an
   error.
-- With the wezterm backend one small picture could end the whole process. A
-  picture that has no place, because the terminal has no cell size in pixels,
-  the part to show is empty, or it covers over a million cells, is now left out.
+- With the wezterm backend one small picture could end the whole process, or keep
+  it busy for minutes. A picture that has no place is now left out: the terminal
+  has no cell size in pixels, the part to show or to copy is empty or outside, or
+  it would cover over a million cells or take over 100 MB. One larger than the
+  terminal is fitted without a rounding error.
 - The colours of a theme can no longer add elements to an exported SVG.
 - The command line printed control characters from a received file as they were:
   a setting, a file name or an error that quotes one could write to the

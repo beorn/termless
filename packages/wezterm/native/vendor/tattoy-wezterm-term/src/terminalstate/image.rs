@@ -283,8 +283,10 @@ impl TerminalState {
     }
 }
 
+/// The most bytes one picture may take, unpacked.
+pub(crate) const MAX_IMAGE_SIZE: u32 = 100_000_000;
+
 pub(crate) fn check_image_dimensions(width: u32, height: u32) -> anyhow::Result<()> {
-    const MAX_IMAGE_SIZE: u32 = 100_000_000;
     let size = width.saturating_mul(height).saturating_mul(4);
     if size > MAX_IMAGE_SIZE {
         anyhow::bail!(
