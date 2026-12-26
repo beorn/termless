@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.15.3 - 2026-12-26
+
+### Security
+
+- Opening an untrusted `.ttyz` could write files or run commands; update.
+  - `view`, `inspect`, `play --frame-replay` and `unpackRecording` wrote an
+    archive's files to any path their names led to. A name that leaves the
+    folder is now refused before anything is written.
+  - `play` and `compare` could start a shell, type into it, and write pictures
+    or frames to paths of the recording's choice. A recording may now only type
+    into the terminal and set its size, looks and speed. For anything else use
+    your own `.tape`, and play only tapes you trust.
+- A margin colour can no longer add elements to an exported SVG.
+
+### Changed
+
+- `generateTape` refuses a recording that sets a shell, a frames folder, a
+  picture path or an unknown setting. Pass `trusted: true` for a recording you
+  made yourself. It always refuses a line break inside a command.
+- `compare` reads a `.tty` or `.ttyz` as a recording, not as tape text.
+- `play`, `view`, `inspect` and `compare` report an error in one line.
+- Version bump: all eighteen Termless packages now use matching 0.15.3 versions
+  and sibling ranges.
+
 ## 0.15.2 - 2026-12-18
 
 ### Fixed
