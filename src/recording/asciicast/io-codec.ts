@@ -39,7 +39,7 @@
 
 import type { Event, MarkEvent } from "../../io/event.ts"
 import type { Recording, RecordingHeader } from "../../io/recording.ts"
-import type { Size } from "../../io/picture.ts"
+import { assertTerminalSize, type Size } from "../../io/picture.ts"
 import { secondsToMicros } from "../../io/time.ts"
 import { parseAsciicast } from "./reader.ts"
 import type { AsciicastEvent, AsciicastHeader, AsciicastRecording } from "./types.ts"
@@ -62,7 +62,9 @@ function parseResizeSize(data: string, line: number): Size {
       `readAsciicast: malformed resize data at line ${line}: ${JSON.stringify(data)} (expected "COLSxROWS")`,
     )
   }
-  return { cols: Number(match[1]), rows: Number(match[2]) }
+  const size = { cols: Number(match[1]), rows: Number(match[2]) }
+  assertTerminalSize(size)
+  return size
 }
 
 /**

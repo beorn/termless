@@ -60,7 +60,7 @@ export { byType, filter, retime, trim } from "./transforms.ts"
 
 // ── The readable picture ──
 export type { Cell, Color, Cursor, CursorStyle, Mode, Modes, ModeState, Size, UnderlineStyle } from "./picture.ts"
-export { MODES } from "./picture.ts"
+export { assertTerminalSize, MODES } from "./picture.ts"
 
 // ── The timebase — integer microseconds, one monotonic clock ──
 export type { Micros } from "./time.ts"

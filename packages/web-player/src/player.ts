@@ -1,4 +1,5 @@
 import type { Terminal } from "@xterm/xterm"
+import { assertTerminalSize } from "../../../src/io/picture.ts"
 import { compilePlaybackSource } from "./compile.ts"
 import { createPlaybackController } from "./controller.ts"
 import type { CompiledPlayback, TermlessPlayer, TermlessPlayerOptions } from "./types.ts"
@@ -10,6 +11,7 @@ export function createPlayerFactory(loadTerminal: () => typeof Terminal) {
     options: TermlessPlayerOptions = {},
   ): TermlessPlayer {
     const playback = typeof source === "string" ? compilePlaybackSource(source, options) : source
+    assertTerminalSize(playback)
     const providedTerminal = options.terminal
     const terminal =
       providedTerminal ??
@@ -28,7 +30,10 @@ export function createPlayerFactory(loadTerminal: () => typeof Terminal) {
       playback,
       {
         reset: () => terminal.reset(),
-        resize: (cols, rows) => terminal.resize(cols, rows),
+        resize: (cols, rows) => {
+          assertTerminalSize({ cols, rows })
+          terminal.resize(cols, rows)
+        },
         write: (data) => terminal.write(data),
       },
       options,

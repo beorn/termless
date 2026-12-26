@@ -13,6 +13,9 @@
   picture that has no place, because the terminal has no cell size in pixels,
   the part to show is empty, or it covers over a million cells, is now left out.
 - The colours of a theme can no longer add elements to an exported SVG.
+- A recording could ask for a terminal of any size and so for any amount of
+  memory. A size is now a whole number from 1 to 65,535 on each side, with at
+  most 4,000,000 cells; anything else is refused with a `RangeError`.
 
 ## 0.15.3 - 2026-12-26
 

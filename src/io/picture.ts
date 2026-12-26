@@ -20,6 +20,28 @@ export interface Size {
   rows: number
 }
 
+const MAX_SIDE = 65_535
+const MAX_CELLS = 4_000_000
+
+/**
+ * Refuse a size no terminal can have. A recording names its own size, so without this a single line of a foreign file
+ * decides how much memory an engine asks for. Each side is a whole number from 1 to 65,535 (engines and PTYs hold it in
+ * 16 bits), and the grid has at most 4,000,000 cells.
+ */
+export function assertTerminalSize({ cols, rows }: Size): void {
+  for (const [name, value] of [
+    ["columns", cols],
+    ["rows", rows],
+  ] as const) {
+    if (!Number.isInteger(value) || value < 1 || value > MAX_SIDE) {
+      throw new RangeError(`terminal size: ${name} must be a whole number from 1 to ${MAX_SIDE}, got ${value}`)
+    }
+  }
+  if (cols * rows > MAX_CELLS) {
+    throw new RangeError(`terminal size: ${cols}x${rows} is more than ${MAX_CELLS} cells`)
+  }
+}
+
 // ── Cell ──
 
 export interface Cell {

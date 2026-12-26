@@ -24,6 +24,7 @@ import type {
   MouseModifiers,
   RawOutput,
 } from "./types.ts"
+import { assertTerminalSize } from "../io/picture.ts"
 import { parseKey, keyToAnsi } from "./key-mapping.ts"
 import { spawnPty, type PtyHandle } from "./pty.ts"
 import { screenshotSvg } from "../render/svg.ts"
@@ -68,6 +69,7 @@ export function createTerminal(options: TerminalCreateOptions): TestTerminal {
   let cols = options.cols ?? DEFAULT_COLS
   let rows = options.rows ?? DEFAULT_ROWS
 
+  assertTerminalSize({ cols, rows })
   // Initialize the backend
   backend.init({ cols, rows, scrollbackLimit })
 
@@ -535,6 +537,7 @@ export function createTerminal(options: TerminalCreateOptions): TestTerminal {
 
   function resize(newCols: number, newRows: number): void {
     if (closed) throw new Error("Terminal is closed")
+    assertTerminalSize({ cols: newCols, rows: newRows })
     cols = newCols
     rows = newRows
     backend.resize(newCols, newRows)

@@ -14,7 +14,15 @@
 
 import type { Emulator } from "../io/emulator.ts"
 import type { Event } from "../io/event.ts"
-import { MODES, type Cell, type Cursor, type Modes, type ModeState, type Size } from "../io/picture.ts"
+import {
+  assertTerminalSize,
+  MODES,
+  type Cell,
+  type Cursor,
+  type Modes,
+  type ModeState,
+  type Size,
+} from "../io/picture.ts"
 import type { TerminalBackend } from "./types.ts"
 
 /**
@@ -55,6 +63,7 @@ export function emulatorFromBackend(backend: TerminalBackend, size: Size): Emula
         case "control":
           switch (e.control) {
             case "resize":
+              assertTerminalSize(e.size)
               current = { cols: e.size.cols, rows: e.size.rows }
               backend.resize(e.size.cols, e.size.rows)
               return

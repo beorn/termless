@@ -13,6 +13,8 @@
  * and `truncation` events are surfaced in the result for assertions.
  */
 
+import { assertTerminalSize, type Size } from "../io/picture.ts"
+
 /**
  * Structural minimum a replay target must provide. `TestTerminal` and
  * `TerminalBackend` both satisfy it; so does a thin wrapper over a guest
@@ -59,7 +61,11 @@ export interface JournalReplayResult {
 
 /** Replay journal events through a backend/terminal via its byte feed. */
 export function replayJournal(input: JournalReplayInput, target: JournalReplayTarget): JournalReplayResult {
-  if (input.size !== undefined) target.resize(input.size.cols, input.size.rows)
+  const resize = (size: Size): void => {
+    assertTerminalSize(size)
+    target.resize(size.cols, size.rows)
+  }
+  if (input.size !== undefined) resize(input.size)
   const result: JournalReplayResult = { applied: 0, truncations: [], lifecycle: [], gaps: [] }
   for (const event of input.events) {
     switch (event.kind) {
@@ -70,7 +76,7 @@ export function replayJournal(input: JournalReplayInput, target: JournalReplayTa
       }
       case "resize": {
         if (event.size === undefined) throw new Error(`journal replay: resize at offset ${event.offset} missing size`)
-        target.resize(event.size.cols, event.size.rows)
+        resize(event.size)
         result.applied += 1
         break
       }

@@ -5,6 +5,7 @@
  * a termless Terminal or TerminalBackend.
  */
 
+import { assertTerminalSize } from "../../io/picture.ts"
 import type { TestTerminal, TerminalBackend } from "../../terminal/types.ts"
 import type { AsciicastEvent, AsciicastEventType, AsciicastHeader, AsciicastRecording } from "./types.ts"
 
@@ -48,6 +49,7 @@ export function parseAsciicast(content: string): AsciicastRecording {
   if (header.version !== 2) {
     throw new Error(`Unsupported asciicast version: ${header.version} (expected 2)`)
   }
+  assertTerminalSize({ cols: header.width, rows: header.height })
 
   // Parse events (remaining lines)
   const events: AsciicastEvent[] = []
