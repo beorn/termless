@@ -23,8 +23,9 @@ import {
   type OscMetadataExtension,
 } from "../../../src/terminal/types.ts"
 import { createHash } from "node:crypto"
-import { readFileSync, realpathSync } from "node:fs"
-import { relative } from "node:path"
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const encoder = new TextEncoder()
@@ -694,6 +695,39 @@ describe.skipIf(nativeBuildError !== null)(
 
         expect(responses).toEqual(["\x1b[?2004;1$y", "\x1b[?2004;2$y", "\x1b[?1006;1$y", "\x1b[0n"])
       })
+    })
+
+    test("takes a picture's data only from the stream, never from this machine's files", () => {
+      const folder = mkdtempSync(join(tmpdir(), "tty-graphics-protocol-"))
+      const shared = `/dev/shm/termless-wezterm-picture-${String(process.pid)}`
+      const pixels = Buffer.alloc(64, 200)
+      const replies: string[] = []
+      backend.onResponse = (bytes) => replies.push(new TextDecoder().decode(bytes))
+      const send = (action: string, kind: string, payload: string) =>
+        backend.feed(encode(`\x1b_Ga=${action},f=32,s=4,v=4,t=${kind},i=7;${payload}\x1b\\`))
+      try {
+        for (const [kind, path] of [
+          ["f", join(folder, "f")],
+          ["t", join(folder, "t")],
+          ...(process.platform === "linux" ? [["s", shared] as const] : []),
+        ] as const) {
+          writeFileSync(path, pixels)
+          for (const action of ["q", "t", "T", "f"]) {
+            replies.length = 0
+            send(action, kind, Buffer.from(path.replace("/dev/shm", "")).toString("base64"))
+            expect(replies, `${action} ${kind}`).toEqual([
+              "\x1b_Gi=7;ENOTSUP:only data inside the stream is taken\x1b\\",
+            ])
+            expect(readFileSync(path)).toEqual(pixels)
+          }
+        }
+        replies.length = 0
+        send("q", "d", pixels.toString("base64"))
+        expect(replies).toEqual(["\x1b_Gi=7;OK\x1b\\"])
+      } finally {
+        rmSync(folder, { recursive: true, force: true })
+        rmSync(shared, { force: true })
+      }
     })
 
     // Mode getters cannot prove native input encoding or separation from protocol replies.

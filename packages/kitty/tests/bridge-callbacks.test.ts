@@ -25,6 +25,44 @@ import {
 import { createKittyBackend, isKittyAvailable } from "../src/backend.ts"
 import * as hostKeyEncoding from "../../../src/terminal/key-encoding.ts"
 
+test.skipIf(!isKittyAvailable())(
+  "a picture's data comes only from the stream, never from this machine's files",
+  () => {
+    const folder = mkdtempSync(join(tmpdir(), "tty-graphics-protocol-"))
+    const shared = `/dev/shm/termless-picture-${String(process.pid)}`
+    const pixels = Buffer.alloc(64, 200)
+    const ask = (kind: string, name: string) => ["\x1b_Ga=q,f=32,s=4,v=4,t=", `${kind},i=7;${name}\x1b\\`]
+    const answer = (chunks: readonly string[]) => {
+      const backend = createKittyBackend({ cols: 20, rows: 5 })
+      const replies: string[] = []
+      backend.onResponse = (bytes) => replies.push(Buffer.from(bytes).toString())
+      for (const chunk of chunks) backend.feed(Buffer.from(chunk))
+      backend.getCursor()
+      backend.destroy()
+      return replies.join("")
+    }
+    try {
+      for (const [kind, path] of [
+        ["f", join(folder, "tty-graphics-protocol-f")],
+        ["t", join(folder, "tty-graphics-protocol-t")],
+        ...(process.platform === "linux" ? [["s", shared] as const] : []),
+      ] as const) {
+        writeFileSync(path, pixels)
+        const [start, end] = ask(kind, Buffer.from(path.replace("/dev/shm", "")).toString("base64"))
+        for (const chunks of [[start + end], [start!, end!]]) {
+          expect(answer(chunks), `${kind} in ${String(chunks.length)}`).toMatch(/^\x1b_Gi=7;E[A-Z]+:/u)
+          expect(readFileSync(path)).toEqual(pixels)
+        }
+      }
+      expect(answer(ask("d", pixels.toString("base64")))).toBe("\x1b_Gi=7;OK\x1b\\")
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+      rmSync(shared, { force: true })
+    }
+  },
+  60_000,
+)
+
 // @failure Native parser rejections vanish at the bridge, or replay duplicates prior feed reports.
 // @level l5
 // @consumer Terminfo exact-code unhandled-sequence observations

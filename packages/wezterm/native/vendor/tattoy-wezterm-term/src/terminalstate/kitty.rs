@@ -177,6 +177,17 @@ impl TerminalState {
             return Ok(());
         }
         let verbosity = img.verbosity();
+        if let Some((image_id, image_number)) = names_data_outside_the_stream(&img) {
+            self.kitty_img.accumulator.clear();
+            self.kitty_send_response(
+                verbosity,
+                false,
+                image_id,
+                image_number,
+                "ENOTSUP:only data inside the stream is taken".to_string(),
+            );
+            return Ok(());
+        }
         match img {
             KittyImage::Query { transmit } => match transmit.data.load_data() {
                 Ok(_) => {
@@ -921,6 +932,26 @@ impl TerminalState {
                 })
             }
         }
+    }
+}
+
+/// The id and number of a picture whose data is a file, a temporary file or shared memory. The parser's
+/// `load_data` opens those, and deletes the last two: a program's output must not reach this machine's files.
+fn names_data_outside_the_stream(img: &KittyImage) -> Option<(Option<u32>, Option<u32>)> {
+    let transmit = match img {
+        KittyImage::Query { transmit }
+        | KittyImage::TransmitData { transmit, .. }
+        | KittyImage::TransmitDataAndDisplay { transmit, .. }
+        | KittyImage::TransmitFrame { transmit, .. } => transmit,
+        KittyImage::Display { .. } | KittyImage::Delete { .. } | KittyImage::ComposeFrame { .. } => {
+            return None;
+        }
+    };
+    match transmit.data {
+        KittyImageData::Direct(_) | KittyImageData::DirectBin(_) => None,
+        KittyImageData::File { .. }
+        | KittyImageData::TemporaryFile { .. }
+        | KittyImageData::SharedMem { .. } => Some((transmit.image_id, transmit.image_number)),
     }
 }
 

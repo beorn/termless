@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- With the wezterm backend a program's output could open any local file and
+  delete one in a temporary folder or shared memory, by naming it as a picture.
+  The kitty backend could delete shared memory the same way. Both now take a
+  picture's data only from the output itself and answer anything else with an
+  error.
+
 ## 0.15.3 - 2026-12-26
 
 ### Security

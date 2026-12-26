@@ -104,4 +104,4 @@ commit is not a claim of an identical clean source tree. Native receipts bind
 the maintained bytes through `nativeTreeOid`, with `sourceKind` and
 `baseArchiveSha256` instead of a registry checksum for the patched crate.
 
-The backend declares `semantic-cells`: `getCellSemanticType(row, col)` reads the stored prompt/input/output type using the same row origin as `getCell`; invalid requested coordinates throw. This is per-cell state, not mark history or command completion. Native Kitty graphics is enabled; protocol replies do not attest rendered pixels.
+The backend declares `semantic-cells`: `getCellSemanticType(row, col)` reads the stored prompt/input/output type using the same row origin as `getCell`; invalid requested coordinates throw. This is per-cell state, not mark history or command completion. Native Kitty graphics is enabled, for picture data inside the output only, never from a file or shared memory; protocol replies do not attest rendered pixels.

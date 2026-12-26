@@ -14,7 +14,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/kitty/build/bridge.py",
-      blobOid: "94e5f97e5933625355b5c988721027f684f9f204",
+      blobOid: "fed68cdca68397d054faaac16f04eb9b3d80b93b",
     },
     {
       path: "packages/kitty/build/layout.c",

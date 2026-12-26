@@ -184,6 +184,11 @@ class HeadlessBoss:
     def default_bg_changed_for(self, window_id, via_escape_code=False):
         pass
 
+    def is_ok_to_read_image_path(self, *args):
+        """kitty asks before it reads a picture's data from a file, or from a temporary file, which it then deletes.
+        A program's output must not reach this machine's files: always no, and kitty answers the program with an error."""
+        return False
+
     def confirm(self, *args, **kwargs):
         """kitty asks a human before a program reads the clipboard (default read-clipboard-ask). That consent is host
         input, not a callback this bridge failed to reproduce: record the prompt by name and answer nothing, so kitty's
@@ -250,6 +255,7 @@ class Callbacks:
         self.icon_label = ""
         self.title_stack = deque(maxlen=10)
         self.responses = b""  # Accumulated DA1/DA2/DSR response data
+        self.shared_memory_pictures = SharedMemoryPictures()
         self.unreproduced = []  # Callback names this feed reached that the bridge does not reproduce
         self.prompts = []  # Permission prompts kitty raised for a human; host input, never answered
         self.cmd_output_markings = []  # Exact positional native callback arguments, in observation order
@@ -388,9 +394,38 @@ cols = 80
 rows = 24
 
 
+class SharedMemoryPictures:
+    """kitty reads a picture out of shared memory, and unlinks that memory, without asking the host. So the bridge asks
+    for the same name as a file (t=s becomes t=f), which kitty does ask about. A command may be split over two feeds."""
+
+    def __init__(self):
+        self.lead = b""
+        self.key = None
+
+    def as_files(self, data):
+        if self.key is None and b"\x1b_G" not in self.lead + data:
+            self.lead = (self.lead + data)[-2:]
+            return data
+        changed = bytearray(data)
+        for index, byte in enumerate(data):
+            if self.key is not None:
+                if byte in b";\x1b":
+                    self.key = None
+                elif byte == ord(","):
+                    self.key = b""
+                else:
+                    if self.key == b"t=" and byte == ord("s"):
+                        changed[index] = ord("f")
+                    self.key = (self.key + bytes([byte]))[:3]
+            self.lead = (self.lead + bytes([byte]))[-3:]
+            if self.lead == b"\x1b_G":
+                self.key = b""
+        return bytes(changed)
+
+
 def parse_bytes(s, data):
     """Feed bytes to the screen's VT parser (same as kitty_tests.parse_bytes)."""
-    data = memoryview(data)
+    data = memoryview(callbacks.shared_memory_pictures.as_files(data))
     while data:
         dest = s.test_create_write_buffer()
         n = s.test_commit_write_buffer(data, dest)
