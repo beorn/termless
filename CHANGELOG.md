@@ -13,6 +13,9 @@
   picture that has no place, because the terminal has no cell size in pixels,
   the part to show is empty, or it covers over a million cells, is now left out.
 - The colours of a theme can no longer add elements to an exported SVG.
+- The command line printed control characters from a received file as they were:
+  a setting, a file name or an error that quotes one could write to the
+  clipboard or change the window. They are now shown, such as `\x1b`.
 - A recording could ask for a terminal of any size and so for any amount of
   memory. A size is now a whole number from 1 to 65,535 on each side, with at
   most 4,000,000 cells; anything else is refused with a `RangeError`.

@@ -37,6 +37,7 @@ import { dirname, resolve } from "node:path"
 import { dropLink } from "../../../src/recording/native/inside.ts"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
 import { withPlainErrors } from "./plain-error.ts"
+import { say } from "./say.ts"
 import { compareSeparateOutputDir, resolveBackendNames, writeComparisonOutput } from "./play-cmd.ts"
 import { readTape } from "./tape-file.ts"
 
@@ -85,7 +86,7 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
       try {
         usable.push({ name, backend: await resolveBackend(name) })
       } catch {
-        console.log(`  Warning: backend "${name}" is not installed/built — skipping`)
+        say(`  Warning: backend "${name}" is not installed/built — skipping`)
       }
     }
     if (usable.length < 2) {
@@ -96,7 +97,7 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
       )
     }
 
-    console.log(
+    say(
       `Canvas-comparing across ${usable.length} backends (${usable.map((spec) => (typeof spec === "string" ? spec : spec.name)).join(", ")})...`,
     )
 
@@ -113,7 +114,7 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
       const pct = canvasResult.totalPixels
         ? ((canvasResult.divergentPixels / canvasResult.totalPixels) * 100).toFixed(3)
         : "0"
-      console.log(`Divergent pixels: ${canvasResult.divergentPixels}/${canvasResult.totalPixels} (${pct}%)`)
+      say(`Divergent pixels: ${canvasResult.divergentPixels}/${canvasResult.totalPixels} (${pct}%)`)
     }
 
     if (firstOutput) {
@@ -123,27 +124,27 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
         const { createGifFromPngs } = await import("../../../src/view/gif.ts")
         const gif = await createGifFromPngs(canvasResult.composedFrames.map((png) => ({ png, duration: 600 })))
         writeFileSync(resolved, gif)
-        console.log(`Stitched GIF saved: ${firstOutput} (${canvasResult.composedFrames.length} frames)`)
+        say(`Stitched GIF saved: ${firstOutput} (${canvasResult.composedFrames.length} frames)`)
       } else if (canvasResult.composedPng) {
         writeFileSync(resolved, canvasResult.composedPng)
-        console.log(`Composed comparison saved: ${firstOutput}`)
+        say(`Composed comparison saved: ${firstOutput}`)
       }
     } else {
-      console.log("  (no -o output path; pass -o <file>.png or <file>.gif to save)")
+      say("  (no -o output path; pass -o <file>.png or <file>.gif to save)")
     }
 
-    console.log(`Text match: ${canvasResult.textMatch ? "yes" : "NO — output differs between backends"}`)
+    say(`Text match: ${canvasResult.textMatch ? "yes" : "NO — output differs between backends"}`)
     return
   }
 
   // ── Legacy SVG-composition compare (separate / grid) ───────────
-  console.log(`Comparing across ${backends.length} backends (${backends.join(", ")})...`)
+  say(`Comparing across ${backends.length} backends (${backends.join(", ")})...`)
 
   const result = await compareTape(tape, { backends, mode, output: firstOutput })
 
   if (firstOutput && result.composedSvg) {
     await writeComparisonOutput(firstOutput, result.composedSvg)
-    console.log(`Composed comparison saved: ${firstOutput}`)
+    say(`Composed comparison saved: ${firstOutput}`)
   }
 
   if (mode === "separate") {
@@ -153,11 +154,11 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
       const path = `${outputDir}/${s.backend}.png`
       dropLink(path)
       writeFileSync(path, s.png)
-      console.log(`Screenshot saved: ${path}`)
+      say(`Screenshot saved: ${path}`)
     }
   }
 
-  console.log(`Text match: ${result.textMatch ? "yes" : "NO — output differs between backends"}`)
+  say(`Text match: ${result.textMatch ? "yes" : "NO — output differs between backends"}`)
 }
 
 export function registerCompareCommand(program: Command): void {

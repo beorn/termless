@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
 import { withPlainErrors } from "./plain-error.ts"
+import { say } from "./say.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 
 export interface FrameTraceInspection {
@@ -95,7 +96,7 @@ export function formatInspectSummary(summary: BundleInspection): string {
     `Frames: ${trace.frameCount} total, ${trace.uniqueCount} unique, ${formatPercent(trace.duplicateRatio)} duplicates`,
   )
   lines.push(`Duration: ${formatDuration(trace.durationMs)}`)
-  lines.push(`Files: ${trace.files.join(", ")}`)
+  lines.push(`Files: ${trace.files.map((name) => name.replaceAll("\n", "\\n")).join(", ")}`)
   return lines.join("\n")
 }
 
@@ -105,6 +106,6 @@ export function registerInspectCommand(program: Command): void {
     .description("Inspect a .tape bundle and its .frames sidecar")
     .argument("<file>", "Tape file to inspect")
     .actionMerged((opts: { file: string }) =>
-      withPlainErrors(() => console.log(formatInspectSummary(inspectRecordingBundle(opts.file)))),
+      withPlainErrors(() => say(formatInspectSummary(inspectRecordingBundle(opts.file)))),
     )
 }

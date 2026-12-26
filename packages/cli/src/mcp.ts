@@ -32,14 +32,15 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createFrameTracer, type FrameTracer } from "@termless/core"
 import { z } from "zod"
 import { createSessionManager, SESSION_BACKENDS } from "./session.ts"
+import { complain } from "./say.ts"
 
 // ── Error handling ──
 
 process.on("uncaughtException", (err) => {
-  console.error("[termless-mcp] uncaughtException:", err.stack ?? err.message)
+  complain(`[termless-mcp] uncaughtException: ${err.stack ?? err.message}`)
 })
 process.on("unhandledRejection", (err) => {
-  console.error("[termless-mcp] unhandledRejection:", err instanceof Error ? (err.stack ?? err.message) : err)
+  complain(`[termless-mcp] unhandledRejection: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
 })
 
 /** Wrap a tool handler so errors become MCP error responses, not process crashes */
@@ -51,7 +52,7 @@ function safeTool(fn: (args: any) => Promise<{ content: Array<{ type: string; [k
       return await fn(args)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      console.error(`[termless-mcp] tool error: ${msg}`)
+      complain(`[termless-mcp] tool error: ${msg}`)
       return { content: [{ type: "text", text: `Error: ${msg}` }], isError: true }
     }
   }

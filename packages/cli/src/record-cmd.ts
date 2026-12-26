@@ -41,6 +41,7 @@ import { dropLink } from "../../../src/recording/native/inside.ts"
 import { resolveOutputTargets } from "./output-targets.ts"
 import { writeOutputs, type CapturedSession } from "./rec-writer.ts"
 import { createFrameGate } from "./frame-gate.ts"
+import { complain } from "./say.ts"
 import { snapshotTerminal, snapshotReadable } from "../../../src/terminal/snapshot.ts"
 import { CHROME_STYLES, isChromeStyle, chromeOptions, type ChromeStyle } from "../../../src/render/chrome.ts"
 import { createOsc8PassthroughGate } from "../../../src/terminal/escape-scans.ts"
@@ -1112,12 +1113,12 @@ async function recordAction(
         const dir = dirname(resolve(outPath))
         mkdirSync(dir, { recursive: true })
         writeFileSync(resolve(outPath), png)
-        console.error(`Screenshot saved: ${outPath}`)
+        complain(`Screenshot saved: ${outPath}`)
       },
     })
 
     if (opts.text) {
-      console.error(result.terminal.getText())
+      complain(result.terminal.getText())
     }
 
     console.error(`Done in ${result.duration}ms (${result.screenshotCount} screenshot(s))`)
@@ -1167,7 +1168,7 @@ async function recordAction(
         }
         console.error(`Saved: ${target.path}`)
       }
-      if (opts.text) console.error(terminal.getText())
+      if (opts.text) complain(terminal.getText())
     } finally {
       await manager.stopAll()
     }

@@ -38,6 +38,7 @@ import { resolveTheme } from "../../../src/recording/tape/themes.ts"
 import type { AnimationFrame } from "../../../src/view/animation-types.ts"
 import type { SvgScreenshotOptions, WindowBar } from "../../../src/terminal/types.ts"
 import { withPlainErrors } from "./plain-error.ts"
+import { complain, redraw, say } from "./say.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 import { readTape } from "./tape-file.ts"
 
@@ -157,7 +158,7 @@ function recordingPlaySource(recording: Recording, requested: string | undefined
   }
   if (authority.intent !== null) return "commands"
   if (authority.observation !== null) {
-    console.error("replaying from io (no commands present)")
+    complain("replaying from io (no commands present)")
     return "io"
   }
   throw new Error("play: recording has neither commands nor io; use `termless view` for a frames-only recording")
@@ -206,12 +207,12 @@ export function resolveBackendNames(
  */
 async function writeImageOutput(path: string, frames: AnimationFrame[]): Promise<void> {
   if (frames.length === 0) {
-    console.log(`  Warning: no frames captured for ${path}`)
+    say(`  Warning: no frames captured for ${path}`)
     return
   }
 
   const ext = path.match(/\.\w+$/)?.[0] ?? ""
-  console.log(`  Generating ${ext.slice(1).toUpperCase()} from ${frames.length} frames...`)
+  say(`  Generating ${ext.slice(1).toUpperCase()} from ${frames.length} frames...`)
 
   const dir = dirname(resolve(path))
   mkdirSync(dir, { recursive: true })
@@ -242,7 +243,7 @@ async function writeImageOutput(path: string, frames: AnimationFrame[]): Promise
 
   const size = statSync(resolve(path)).size
   const sizeStr = size > 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)}MB` : `${(size / 1024).toFixed(0)}KB`
-  console.log(`  Saved: ${path} (${sizeStr})`)
+  say(`  Saved: ${path} (${sizeStr})`)
 }
 
 export interface FrameReplayResult {
@@ -291,13 +292,13 @@ export async function playFrameReplayFromTape(
 
   for (const output of outputs) {
     await writeFrameReplayOutput(output, frames)
-    console.log(`Frame replay saved: ${output}`)
+    say(`Frame replay saved: ${output}`)
   }
 
   if (outputs.length === 0) {
     const { writeViewer } = await import("../../../src/view/viewer.ts")
     const result = writeViewer(bundle.framesDir)
-    console.log(`Frame replay viewer: ${result.viewerFile}`)
+    say(`Frame replay viewer: ${result.viewerFile}`)
   }
 
   return {
@@ -355,7 +356,7 @@ async function playCast(
   }
   applyVisualOptions(svgOpts, opts)
 
-  console.log(`Playing asciicast (${recording.events.length} events, ${cols}x${rows})...`)
+  say(`Playing asciicast (${recording.events.length} events, ${cols}x${rows})...`)
 
   // Replay with real-time delays, streaming output
   let lastText = ""
@@ -365,7 +366,7 @@ async function playCast(
       const text = term.getText()
       if (text !== lastText) {
         // Clear screen and redraw
-        process.stdout.write(`\x1b[2J\x1b[H${text}`)
+        redraw(text)
         lastText = text
 
         // Capture frame for image output
@@ -398,7 +399,7 @@ async function playCast(
     }
   } else {
     // Print final terminal state
-    console.log(term.getText())
+    say(term.getText())
   }
 
   term.close()
@@ -575,7 +576,7 @@ export async function playAction(
     }
 
     // Stream PTY output to stdout
-    console.log(`Playing ${fileName} (shell: ${shell})...`)
+    say(`Playing ${fileName} (shell: ${shell})...`)
 
     for (const cmd of tape.commands) {
       switch (cmd.type) {
@@ -625,7 +626,7 @@ export async function playAction(
               const outPath = cmd.path ?? output ?? "screenshot.png"
               mkdirSync(dirname(resolve(outPath)), { recursive: true })
               writeFileSync(resolve(outPath), png)
-              console.log(`Screenshot saved: ${outPath}`)
+              say(`Screenshot saved: ${outPath}`)
               break
             }
           }
@@ -676,13 +677,13 @@ export async function playAction(
     }
 
     // Print final terminal state
-    console.log(term.getText())
+    say(term.getText())
     await term.close()
     return
   }
 
   // No shell — headless execution (for tapes without Set Shell)
-  console.log(`Playing ${fileName}...`)
+  say(`Playing ${fileName}...`)
 
   // Resolve theme for frame screenshots (onAfterCommand uses screenshotSvg directly)
   const headlessSvgOpts: SvgScreenshotOptions = {}
@@ -719,13 +720,13 @@ export async function playAction(
       const dir = dirname(resolve(outPath))
       mkdirSync(dir, { recursive: true })
       writeFileSync(resolve(outPath), png)
-      console.log(`Screenshot saved: ${outPath}`)
+      say(`Screenshot saved: ${outPath}`)
     },
     onAfterCommand: (cmd, terminal) => {
       // Real-time streaming: print terminal state after each command
       const text = terminal.getText()
       if (text !== lastStreamedText) {
-        process.stdout.write(`\x1b[2J\x1b[H${text}`)
+        redraw(text)
         lastStreamedText = text
       }
 
@@ -771,9 +772,9 @@ export async function playAction(
   }
 
   // Print terminal text to stdout
-  console.log(result.terminal.getText())
+  say(result.terminal.getText())
 
-  console.log(`Done in ${result.duration}ms (${result.screenshotCount} screenshot(s))`)
+  say(`Done in ${result.duration}ms (${result.screenshotCount} screenshot(s))`)
 
   await result.terminal.close()
 }

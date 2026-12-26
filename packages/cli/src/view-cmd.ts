@@ -28,6 +28,7 @@ import type { Command } from "@silvery/commander"
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { withPlainErrors } from "./plain-error.ts"
+import { complain, say } from "./say.ts"
 import { dropLink } from "../../../src/recording/native/inside.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 
@@ -51,13 +52,13 @@ export async function viewAction(opts: ViewCliOpts): Promise<void> {
   const format = opts.format?.toLowerCase()
   const output = opts.output
   if (format && format !== "gif") {
-    console.error(`Error: --format only supports "gif". A recording stores rasterized PNGs;`)
-    console.error(`       GIF is the only animation encoding derivable without re-rendering.`)
+    complain(`Error: --format only supports "gif". A recording stores rasterized PNGs;`)
+    complain(`       GIF is the only animation encoding derivable without re-rendering.`)
     process.exitCode = 1
     return
   }
   if (format && !output) {
-    console.error("Error: --format gif needs an output path. Pass -o <file>.gif.")
+    complain("Error: --format gif needs an output path. Pass -o <file>.gif.")
     process.exitCode = 1
     return
   }
@@ -75,7 +76,7 @@ export async function viewAction(opts: ViewCliOpts): Promise<void> {
     const out = resolve(output)
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, gif)
-    console.log(`Saved: ${output} (${frames.length} frames)`)
+    say(`Saved: ${output} (${frames.length} frames)`)
     return
   }
 
@@ -92,9 +93,9 @@ export async function viewAction(opts: ViewCliOpts): Promise<void> {
     copyFileSync(result.viewerFile, dest)
     viewerFile = dest
   }
-  console.log(`Viewer: ${viewerFile}`)
-  console.log(`  ${result.frameCount} frames, ${result.imageCount} images, ${(result.bytes / 1024).toFixed(0)} KB`)
-  console.log(`  Open it in a browser — no server needed.`)
+  say(`Viewer: ${viewerFile}`)
+  say(`  ${result.frameCount} frames, ${result.imageCount} images, ${(result.bytes / 1024).toFixed(0)} KB`)
+  say(`  Open it in a browser — no server needed.`)
 }
 
 export function registerViewCommand(program: Command): void {
