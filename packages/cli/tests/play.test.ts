@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
@@ -165,6 +174,28 @@ describe("native Recording playback source", () => {
       })
       await expect(compareAction(shell, opts)).rejects.toThrow(/"Set Shell"/)
       expect(existsSync(marker)).toBe(false)
+    } finally {
+      // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("replaces links where a command picks the file name itself, the files they lead to stay", () => {
+    const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
+    try {
+      const shot = nativeRecording(dir, "commands.tty", { commands: [{ kind: "screenshot", at: micros(0) }] })
+      const runs: [string, string[]][] = [
+        ["screenshot.png", ["play", shot]],
+        ["vterm.png", ["compare", shot, "-b", "vterm,xtermjs", "--mode", "separate"]],
+        ["out.gif", ["record", "--", "echo", "hi"]],
+      ]
+      for (const [name, args] of runs) {
+        writeFileSync(join(dir, `mine-${name}`), "mine")
+        symlinkSync(join(dir, `mine-${name}`), join(dir, name))
+        const result = spawnSync("bun", [cli, ...args], { cwd: dir, encoding: "utf8", input: "" })
+        expect(lstatSync(join(dir, name)).isFile(), `${name}: ${result.stderr}`).toBe(true)
+        expect(readFileSync(join(dir, `mine-${name}`), "utf8"), name).toBe("mine")
+      }
     } finally {
       // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
       rmSync(dir, { recursive: true, force: true })

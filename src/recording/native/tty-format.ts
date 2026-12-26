@@ -1144,7 +1144,7 @@ function serializeRecording(
     if (pngSourceDir !== undefined) {
       for (const frame of traceFrames) {
         if (frame.png === null) continue
-        const src = join(pngSourceDir, frame.png)
+        const src = resolveInside(pngSourceDir, frame.png)
         if (!existsSync(src)) continue
         files.set(`frames/${frame.png}`, new Uint8Array(readFileSync(src)))
       }
@@ -1230,6 +1230,10 @@ function bundleToZip(files: Map<string, Uint8Array>): Uint8Array {
 
 /** Write a serialized bundle's files to `path`, `.ttyz` sealed or `.tty` live per the extension — shared by every {@link writeRecording} overload. */
 function writeBundleFiles(path: string, files: Map<string, Uint8Array>): void {
+  const outside = [...files.keys()].find((name) => !staysInside(name))
+  if (outside !== undefined) {
+    throw new Error(`writeRecording: ${JSON.stringify(outside)} is no name for a file inside a recording`)
+  }
   if (isTtyzPath(path)) {
     mkdirSync(join(path, ".."), { recursive: true })
     writeFileSync(path, bundleToZip(files))

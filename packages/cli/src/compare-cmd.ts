@@ -34,6 +34,7 @@ import {
 } from "@termless/core"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
+import { dropLink } from "../../../src/recording/native/inside.ts"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
 import { withPlainErrors } from "./plain-error.ts"
 import { compareSeparateOutputDir, resolveBackendNames, writeComparisonOutput } from "./play-cmd.ts"
@@ -150,6 +151,7 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
       const outputDir = compareSeparateOutputDir(firstOutput)
       mkdirSync(outputDir, { recursive: true })
       const path = `${outputDir}/${s.backend}.png`
+      dropLink(path)
       writeFileSync(path, s.png)
       console.log(`Screenshot saved: ${path}`)
     }

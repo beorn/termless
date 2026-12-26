@@ -638,6 +638,26 @@ describe("a recording from somebody else reads only its own folder", () => {
     })
   })
 
+  test("refuses to save a recording again whose picture lies outside", () => {
+    withBundle(INDEX, "../../secret.png", (bundle, dir) => {
+      const recording = readRecording(bundle)
+      for (const name of ["again.tty", "again.ttyz"]) {
+        const again = join(dir, "again", name)
+        expect(() => writeRecording(again, recording, { pngSourceDir: join(bundle, "frames") })).toThrow(/leads out of/)
+        expect(() => writeRecording(again, recording)).not.toThrow()
+      }
+    })
+  })
+
+  test("refuses a viewer whose index.jsonl is a link to the outside", () => {
+    withBundle(INDEX, "00001.png", (bundle, dir) => {
+      rmSync(join(bundle, INDEX))
+      symlinkSync(join(dir, "secret.jsonl"), join(bundle, INDEX))
+      expect(() => writeViewer(join(bundle, "frames"))).toThrow(/leads out of/)
+      expect(existsSync(join(bundle, "frames", "viewer.html"))).toBe(false)
+    })
+  })
+
   test("reads its own files, also through a link that stays inside", () => {
     withBundle(INDEX, "same.png", (bundle) => {
       symlinkSync("00001.png", join(bundle, "frames", "same.png"))

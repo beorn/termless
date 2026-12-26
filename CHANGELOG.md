@@ -18,6 +18,9 @@
   - A recording's manifest, its frames and links in its folder could name files
     outside it. `view` could overwrite a file there, and pictures from there
     could end up in an export. All of these are now refused.
+  - `view`, `compare`, `play` and `record` wrote through a link that stood at a
+    file name they pick themselves, such as `out.gif` or `demo.viewer.html`.
+    The link is now replaced and the file it led to stays.
   - A small `.ttyz` could fill the memory. An entry now stops at the size it
     says, entries can't share their data, and an archive may unpack to 1 GiB.
 - A margin colour can no longer add elements to an exported SVG.

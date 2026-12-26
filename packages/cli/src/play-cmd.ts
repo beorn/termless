@@ -31,6 +31,7 @@ import {
 const parseNum = (v: string) => parseInt(v, 10)
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, extname, join, resolve } from "node:path"
+import { dropLink } from "../../../src/recording/native/inside.ts"
 import { parseTape, type TapeFile } from "../../../src/recording/tape/parser.ts"
 import { overlayKeystroke } from "../../../src/recording/tape/overlay.ts"
 import { resolveTheme } from "../../../src/recording/tape/themes.ts"
@@ -714,6 +715,7 @@ export async function playAction(
     theme: opts.theme,
     onScreenshot: (png, path) => {
       const outPath = path ?? firstOutput ?? "screenshot.png"
+      if (outPath !== firstOutput) dropLink(resolve(outPath))
       const dir = dirname(resolve(outPath))
       mkdirSync(dir, { recursive: true })
       writeFileSync(resolve(outPath), png)

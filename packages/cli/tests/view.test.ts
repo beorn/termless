@@ -3,10 +3,11 @@
  * `viewer.html`; animate mode (`--format gif`) writes a GIF.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { packRecording } from "../../../src/index.ts"
 import { viewAction } from "../src/view-cmd.ts"
 
 // `viewAction` is a CLI verb — it intentionally writes user-facing progress
@@ -59,6 +60,27 @@ describe("termless view — scrub mode (default)", () => {
       const html = readFileSync(viewer, "utf-8")
       expect(html.toLowerCase()).toContain("<!doctype html>")
     } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("termless view — a received folder", () => {
+  it("replaces a link beside the archive, the file it leads to stays", async () => {
+    const dir = tmp()
+    try {
+      const bundle = join(dir, "s.tty")
+      cpSync(FIXTURE, bundle, { recursive: true })
+      addManifest(bundle)
+      packRecording(bundle, join(dir, "s.ttyz"))
+      writeFileSync(join(dir, "mine.txt"), "mine")
+      const viewer = join(dir, "s.viewer.html")
+      symlinkSync(join(dir, "mine.txt"), viewer)
+      await viewAction({ recording: join(dir, "s.ttyz") })
+      expect(readFileSync(join(dir, "mine.txt"), "utf-8")).toBe("mine")
+      expect(lstatSync(viewer).isFile()).toBe(true)
+    } finally {
+      // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
       rmSync(dir, { recursive: true, force: true })
     }
   })

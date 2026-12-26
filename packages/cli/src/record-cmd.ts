@@ -37,6 +37,7 @@ import { dirname, resolve } from "node:path"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
 import { executeTape } from "@termless/core"
 import { overlayKeystroke } from "../../../src/recording/tape/overlay.ts"
+import { dropLink } from "../../../src/recording/native/inside.ts"
 import { resolveOutputTargets } from "./output-targets.ts"
 import { writeOutputs, type CapturedSession } from "./rec-writer.ts"
 import { createFrameGate } from "./frame-gate.ts"
@@ -1107,6 +1108,7 @@ async function recordAction(
       theme: opts.theme,
       onScreenshot: (png, path) => {
         const outPath = path ?? opts.output?.[0] ?? "screenshot.png"
+        if (outPath !== opts.output?.[0]) dropLink(resolve(outPath))
         const dir = dirname(resolve(outPath))
         mkdirSync(dir, { recursive: true })
         writeFileSync(resolve(outPath), png)

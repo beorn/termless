@@ -28,6 +28,7 @@ import type { Command } from "@silvery/commander"
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { withPlainErrors } from "./plain-error.ts"
+import { dropLink } from "../../../src/recording/native/inside.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 
 /** Parsed options for the `view` verb. */
@@ -87,6 +88,7 @@ export async function viewAction(opts: ViewCliOpts): Promise<void> {
   const srcAbs = resolve(opts.recording)
   if (existsSync(srcAbs) && statSync(srcAbs).isFile()) {
     const dest = join(dirname(srcAbs), basename(srcAbs).replace(/\.ttyz$/i, "") + ".viewer.html")
+    dropLink(dest)
     copyFileSync(result.viewerFile, dest)
     viewerFile = dest
   }

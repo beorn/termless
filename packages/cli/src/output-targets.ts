@@ -19,6 +19,7 @@
 
 import { existsSync, statSync } from "node:fs"
 import { basename, join } from "node:path"
+import { dropLink } from "../../../src/recording/native/inside.ts"
 
 /** The recording output formats `record` can write, keyed by file extension. */
 export type OutputFormat = "ttyz" | "tty" | "gif" | "apng" | "png" | "svg" | "html" | "cast" | "tape"
@@ -63,7 +64,7 @@ function extensionOf(path: string): string | null {
 
 /**
  * Resolve raw `-o` values into the concrete set of {@link OutputTarget}s
- * `record` should write.
+ * `record` should write. Removes links that stand at the names it picks itself.
  *
  * @param outputs The raw `-o` values, in order. Empty when `-o` was absent.
  * @returns The resolved targets. Never empty — an absent `-o` yields the
@@ -73,6 +74,7 @@ function extensionOf(path: string): string | null {
 export function resolveOutputTargets(outputs: readonly string[]): OutputTarget[] {
   // Absent `-o` → the README-fit default: a single GIF in the cwd.
   if (outputs.length === 0) {
+    dropLink("out.gif")
     return [{ path: "out.gif", format: "gif" }]
   }
 
@@ -82,7 +84,9 @@ export function resolveOutputTargets(outputs: readonly string[]): OutputTarget[]
       // Folder bundle — the fixed `ttyz`/`gif`/`cast`/`tape` set under `<dir>/`.
       const dir = value.replace(/[/\\]+$/, "")
       for (const format of FOLDER_BUNDLE) {
-        targets.push({ path: join(dir, `out.${format}`), format })
+        const path = join(dir, `out.${format}`)
+        dropLink(path)
+        targets.push({ path, format })
       }
       continue
     }
