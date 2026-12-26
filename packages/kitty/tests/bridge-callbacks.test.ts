@@ -48,8 +48,8 @@ test.skipIf(!isKittyAvailable())(
         ...(process.platform === "linux" ? [["s", shared] as const] : []),
       ] as const) {
         writeFileSync(path, pixels)
-        const [start, end] = ask(kind, Buffer.from(path.replace("/dev/shm", "")).toString("base64"))
-        for (const chunks of [[start + end], [start!, end!]]) {
+        const [start = "", end = ""] = ask(kind, Buffer.from(path.replace("/dev/shm", "")).toString("base64"))
+        for (const chunks of [[start + end], [start, end]]) {
           expect(answer(chunks), `${kind} in ${String(chunks.length)}`).toMatch(/^\x1b_Gi=7;E[A-Z]+:/u)
           expect(readFileSync(path)).toEqual(pixels)
         }

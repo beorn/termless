@@ -4,6 +4,7 @@ import { createPlayerFactory } from "../packages/web-player/src/player.ts"
 import { parseAsciicast } from "../src/recording/asciicast/reader.ts"
 import { readAsciicast } from "../src/recording/asciicast/io-codec.ts"
 import { replayJournal } from "../src/recording/journal-replay.ts"
+import { micros } from "../src/recording/recording.ts"
 import { emulatorFromBackend } from "../src/terminal/io-compat.ts"
 import { createTerminal } from "../src/terminal/terminal.ts"
 
@@ -38,7 +39,7 @@ describe.each(refused)("a terminal size that is %s never reaches an engine", (_n
   test("when a recording is replayed through a backend", () => {
     const { backend, resize } = stub()
     const emulator = emulatorFromBackend(backend, { cols: 80, rows: 24 })
-    expect(() => emulator.apply({ at: 0, type: "control", control: "resize", size: { cols, rows } })).toThrow(
+    expect(() => emulator.apply({ at: micros(0), type: "control", control: "resize", size: { cols, rows } })).toThrow(
       "terminal size",
     )
     expect(() => replayJournal({ size: { cols, rows }, events: [] }, backend)).toThrow("terminal size")
