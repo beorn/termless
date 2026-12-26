@@ -33,6 +33,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -40,6 +41,7 @@ import { join } from "node:path"
 import {
   isTtyPath,
   isTtyzPath,
+  loadRecording,
   packRecording,
   readBundle,
   readRecording,
@@ -49,6 +51,8 @@ import {
   writeRecording,
 } from "../src/recording/native/tty-format.ts"
 import { buildZip, parseZip } from "../src/recording/native/zip-archive.ts"
+import { recordingToPngFrames } from "../src/view/from-recording.ts"
+import { writeViewer } from "../src/view/viewer.ts"
 import { createRecording, micros, secondsToMicros, type Recording } from "../src/recording/recording.ts"
 
 function tmp(): string {
@@ -559,6 +563,125 @@ describe("fail-loud on undecodable members", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe("a recording from somebody else reads only its own folder", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+  const INDEX = "frames/index.jsonl"
+  const frame = (png: string) =>
+    JSON.stringify({
+      seq: 0,
+      ts: 1,
+      iso: "",
+      hash: "h",
+      duplicate_of: null,
+      bytes_in_since_last: 0,
+      ansi_input_preview: "",
+      buffer: { cols: 1, rows: 1, cursor: { row: 0, col: 0 } },
+      duration_since_prev_ms: 0,
+      render_ms: 0,
+      png,
+    }) + "\n"
+
+  /** A bundle folder beside files it must not reach. */
+  function withBundle(member: string, png: string, run: (bundle: string, dir: string) => void): void {
+    const dir = tmp()
+    try {
+      const bundle = join(dir, "b.tty")
+      mkdirSync(join(bundle, "frames"), { recursive: true })
+      writeFileSync(join(dir, "secret.jsonl"), frame("00001.png"))
+      writeFileSync(join(dir, "secret.png"), "secret")
+      writeFileSync(join(bundle, INDEX), frame(png))
+      writeFileSync(join(bundle, "frames", "00001.png"), PNG)
+      writeFileSync(
+        join(bundle, "manifest.json"),
+        JSON.stringify({
+          ttyVersion: 1,
+          recordingVersion: 1,
+          cols: 1,
+          rows: 1,
+          durationMicros: 0,
+          reproducible: false,
+          members: [{ path: member, type: "frames", encoding: "trace-index" }],
+        }),
+      )
+      run(bundle, dir)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  test.each(["../secret.jsonl", "frames/../../secret.jsonl", "/dev/null"])("refuses the member path %s", (member) => {
+    withBundle(member, "00001.png", (bundle) => {
+      expect(() => readRecording(bundle)).toThrow(/outside the recording/)
+      expect(() => loadRecording(bundle)).toThrow(/outside the recording/)
+    })
+  })
+
+  test("refuses a picture, a packed file and a member that are links to the outside", () => {
+    withBundle(INDEX, "link.png", (bundle, dir) => {
+      symlinkSync(join(dir, "secret.png"), join(bundle, "frames", "link.png"))
+      const recording = readRecording(bundle)
+      expect(() => recordingToPngFrames(recording, join(bundle, "frames"))).toThrow(/leads out of/)
+      expect(() => writeViewer(join(bundle, "frames"))).toThrow(/leads out of/)
+      expect(() => packRecording(bundle, join(dir, "b.ttyz"))).toThrow(/leads out of/)
+      rmSync(join(bundle, INDEX))
+      symlinkSync(join(dir, "secret.jsonl"), join(bundle, INDEX))
+      expect(() => readRecording(bundle)).toThrow(/leads out of/)
+    })
+  })
+
+  test("refuses a frame whose picture lies outside", () => {
+    withBundle(INDEX, "../../secret.png", (bundle) => {
+      expect(() => recordingToPngFrames(readRecording(bundle), join(bundle, "frames"))).toThrow(/leads out of/)
+    })
+  })
+
+  test("reads its own files, also through a link that stays inside", () => {
+    withBundle(INDEX, "same.png", (bundle) => {
+      symlinkSync("00001.png", join(bundle, "frames", "same.png"))
+      expect(recordingToPngFrames(readRecording(bundle), join(bundle, "frames"))[0]!.png).toEqual(PNG)
+    })
+  })
+
+  test("a link named viewer.html is replaced, the file it leads to stays", () => {
+    withBundle(INDEX, "00001.png", (bundle, dir) => {
+      const viewer = join(bundle, "frames", "viewer.html")
+      symlinkSync(join(dir, "secret.png"), viewer)
+      writeViewer(join(bundle, "frames"))
+      expect(readFileSync(join(dir, "secret.png"), "utf8")).toBe("secret")
+      expect(lstatSync(viewer).isFile()).toBe(true)
+    })
+  })
+})
+
+describe("zip machinery — a small archive can't fill the memory", () => {
+  /** `n` entries that all use the data of the first, each saying it unpacks to `says` bytes. */
+  function forged(real: number, says: number, n = 1): Uint8Array {
+    const zip = buildZip([{ path: "big", bytes: new Uint8Array(real) }])
+    const central = new DataView(zip.buffer, zip.byteOffset, zip.byteLength).getUint32(zip.length - 22 + 16, true)
+    const entry = zip.slice(central, zip.length - 22)
+    new DataView(entry.buffer).setUint32(24, says, true)
+    const end = zip.slice(zip.length - 22)
+    new DataView(end.buffer).setUint16(10, n, true)
+    return new Uint8Array(Buffer.concat([zip.slice(0, central), ...Array.from({ length: n }, () => entry), end]))
+  }
+
+  test("an entry stops at the size it says", () => {
+    expect(() => parseZip(forged(50_000_000, 1_000))).toThrow(/larger than it says/)
+  })
+
+  test("entries that share their data are refused", () => {
+    expect(() => parseZip(forged(1_000_000, 1_000_000, 50))).toThrow(/more data than the archive has/)
+  })
+
+  test("more than 1 GiB in all is refused before it is unpacked", () => {
+    expect(() => parseZip(forged(1_000, 2 ** 30 + 1))).toThrow(/more than 1 GiB/)
+  })
+
+  test("an empty entry still unpacks", () => {
+    expect(parseZip(buildZip([{ path: "empty", bytes: new Uint8Array(0) }]))[0]!.bytes).toHaveLength(0)
   })
 })
 

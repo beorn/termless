@@ -32,6 +32,7 @@ import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node
 import { join } from "node:path"
 import { recordingToTraceFrames } from "./frame-trace-recording.ts"
 import type { TraceFrame } from "./frame-trace.ts"
+import { resolveInside } from "./native/inside.ts"
 import { TTY_FORMAT_VERSION, type TtyManifest } from "./native/tty-format.ts"
 import type { Recording, RendererFingerprint } from "./recording.ts"
 
@@ -82,7 +83,7 @@ export function writeVisualTrace(dir: string, frames: TraceFrame[], options: Wri
   if (options.pngSourceDir !== undefined) {
     for (const frame of frames) {
       if (frame.png === null) continue
-      const src = join(options.pngSourceDir, frame.png)
+      const src = resolveInside(options.pngSourceDir, frame.png)
       if (!existsSync(src)) continue
       copyFileSync(src, join(dir, frame.png))
     }

@@ -44,6 +44,7 @@ import {
   micros,
   millisToMicros,
 } from "../recording.ts"
+import { resolveInside, staysInside } from "./inside.ts"
 import { buildZip, parseZip, type ZipEntry } from "./zip-archive.ts"
 import { eventFromIoEvent, ioEventFromEvent } from "../io-compat.ts"
 import { EVENT_TYPES, type Event, type InputEvent, type OutputEvent } from "../../io/event.ts"
@@ -484,12 +485,16 @@ function parseManifest(raw: Uint8Array, where: string): TtyManifest {
       `readRecording: ${where} declares ttyVersion ${String(manifest.ttyVersion)}; this reader speaks ${String(TTY_FORMAT_VERSION)}`,
     )
   }
+  const outside = everyMember(manifest).find((member) => !staysInside(member.path))
+  if (outside !== undefined) {
+    throw new Error(`readRecording: ${where} names a member ${JSON.stringify(outside.path)} outside the recording`)
+  }
   return manifest
 }
 
 function dirSource(dir: string): BundleSource {
   return {
-    bytesOf: (path: string) => new Uint8Array(readFileSync(join(dir, path))),
+    bytesOf: (path: string) => new Uint8Array(readFileSync(resolveInside(dir, path))),
     has: (path: string) => existsSync(join(dir, path)),
   }
 }
@@ -1326,7 +1331,7 @@ export function packRecording(dir: string, archivePath: string): void {
   for (const path of walk(dir)) {
     const rel = relativeSlash(dir, path)
     if (rel === MANIFEST_FILE) continue // replaced by the sealed manifest below
-    entries.push({ path: rel, bytes: new Uint8Array(readFileSync(path)), method: methodOf(rel) })
+    entries.push({ path: rel, bytes: new Uint8Array(readFileSync(resolveInside(dir, rel))), method: methodOf(rel) })
   }
   entries.push({
     path: MANIFEST_FILE,
@@ -1335,11 +1340,6 @@ export function packRecording(dir: string, archivePath: string): void {
   })
   entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   writeFileSync(archivePath, buildZip(entries))
-}
-
-/** Whether an archive's entry name stays inside the folder it is unpacked into, on every system. */
-function staysInside(name: string): boolean {
-  return !/[\\\0]|^[a-z]:/i.test(name) && name.split("/").every((part) => part !== "" && part !== "." && part !== "..")
 }
 
 /**

@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { readBundle, unpackRecording } from "@termless/core"
+import { resolveInside } from "../../../src/recording/native/inside.ts"
 
 export function openRecordingBundle(path: string) {
   const source = resolve(path)
@@ -22,7 +23,7 @@ export function openRecordingBundle(path: string) {
     }
     return {
       ...result,
-      framesDir: resolve(rootDir, dirname(framesMember.path)),
+      framesDir: resolve(dirname(resolveInside(rootDir, framesMember.path))),
       [Symbol.dispose]: cleanup,
     }
   } catch (error) {

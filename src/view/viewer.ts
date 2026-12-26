@@ -18,10 +18,11 @@
  * globals" rule applies to the .ts side, not the inlined browser code.
  */
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { recordingToTraceFrames } from "../recording/frame-trace-recording.ts"
 import type { TraceFrame } from "../recording/frame-trace.ts"
+import { resolveInside } from "../recording/native/inside.ts"
 import type { Recording } from "../recording/recording.ts"
 
 export interface WriteViewerResult {
@@ -118,13 +119,15 @@ function emitViewer(frames: TraceFrame[], dir: string): WriteViewerResult {
   const pngOnDisk = existsSync(dir) ? new Set(readdirSync(dir).filter((f) => /\.png$/i.test(f))) : new Set<string>()
   for (const frame of frames) {
     if (frame.png && pngOnDisk.has(frame.png) && !(frame.png in images)) {
-      images[frame.png] = fileToDataUri(join(dir, frame.png))
+      images[frame.png] = fileToDataUri(resolveInside(dir, frame.png))
     }
   }
 
   const payload = JSON.stringify({ frames, images })
   const html = renderTemplate(payload, dir)
   const viewerFile = join(dir, "viewer.html")
+  // A received folder may hold a link of this name: replace the link, never the file it leads to.
+  rmSync(viewerFile, { force: true })
   writeFileSync(viewerFile, html, "utf-8")
 
   return {

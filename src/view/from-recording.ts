@@ -18,7 +18,7 @@
  */
 
 import { readFileSync } from "node:fs"
-import { join } from "node:path"
+import { resolveInside } from "../recording/native/inside.ts"
 import type { Frame as ModelFrame, Recording } from "../recording/recording.ts"
 import type { AnimationFrame } from "./animation-types.ts"
 import type { PngFrame } from "./gif.ts"
@@ -93,7 +93,7 @@ export function recordingToPngFrames(
       throw new Error(`recordingToPngFrames: frame ${frame.seq} has no resolvable PNG`)
     }
     result.push({
-      png: new Uint8Array(readFileSync(join(bundleDir, path))),
+      png: new Uint8Array(readFileSync(resolveInside(bundleDir, path))),
       duration: durationMsFor(modelFrames, i, trailingMs),
     })
   }

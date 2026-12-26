@@ -81,6 +81,17 @@ const DOS_TIME = 0x0000 // 00:00:00
 
 const U16_MAX = 0xffff
 const U32_MAX = 0xffffffff
+/** The most an archive may unpack to in memory. */
+const MAX_UNPACKED_BYTES = 2 ** 30
+
+/** Unpacks one entry and stops as soon as it is larger than it says. */
+function inflateUpTo(raw: Uint8Array, size: number, name: string): Uint8Array {
+  try {
+    return new Uint8Array(inflateRawSync(raw, { maxOutputLength: Math.max(size, 1) }))
+  } catch (error) {
+    throw new Error(`parseZip: entry ${JSON.stringify(name)} is damaged or larger than it says`, { cause: error })
+  }
+}
 
 /**
  * Build a ZIP archive from a set of entries.
@@ -280,6 +291,8 @@ export function parseZip(archive: Uint8Array): ZipEntry[] {
   }
 
   const entries: ZipEntry[] = []
+  let packedBytes = 0
+  let unpackedBytes = 0
 
   for (let n = 0; n < totalEntries; n++) {
     if (view.getUint32(pointer, true) !== 0x02014b50) {
@@ -326,6 +339,18 @@ export function parseZip(archive: Uint8Array): ZipEntry[] {
       }
     }
 
+    // Entries that share their data, or are huge, make a small file fill the memory.
+    packedBytes += compressedSize
+    unpackedBytes += uncompressedSize
+    if (packedBytes > archive.length) {
+      throw new Error("parseZip: the entries say they hold more data than the archive has")
+    }
+    if (unpackedBytes > MAX_UNPACKED_BYTES) {
+      throw new Error(
+        "parseZip: this archive unpacks to more than 1 GiB. If you trust it, unpack it with a ZIP program and open the folder.",
+      )
+    }
+
     // Resolve the data from the local header at `localOffset`.
     const localNameLength = view.getUint16(localOffset + 26, true)
     const localExtraLength = view.getUint16(localOffset + 28, true)
@@ -337,7 +362,7 @@ export function parseZip(archive: Uint8Array): ZipEntry[] {
     if (method === 0) {
       bytes = raw.slice()
     } else if (method === 8) {
-      bytes = new Uint8Array(inflateRawSync(raw))
+      bytes = inflateUpTo(raw, uncompressedSize, name)
     } else {
       throw new Error(`parseZip: unsupported compression method ${method} for entry "${name}"`)
     }
