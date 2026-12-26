@@ -71,6 +71,10 @@ impl TerminalState {
         let physical_rows = self.screen().physical_rows;
         let cell_pixel_width = self.pixel_width / physical_cols;
         let cell_pixel_height = self.pixel_height / physical_rows;
+        anyhow::ensure!(
+            cell_pixel_width > 0 && cell_pixel_height > 0,
+            "a picture needs a cell size in pixels, and this terminal was given none"
+        );
         let cell_padding_left = params
             .cell_padding_left
             .min(cell_pixel_width.saturating_sub(1) as u16);
@@ -88,6 +92,10 @@ impl TerminalState {
             .source_height
             .unwrap_or(image_max_height)
             .min(image_max_height);
+        anyhow::ensure!(
+            draw_width > 0 && draw_height > 0,
+            "the part of the picture to show is empty"
+        );
 
         let (fullcells_width, remainder_width_cell, x_delta_divisor) = params
             .columns
@@ -135,6 +143,11 @@ impl TerminalState {
 
         let width_in_cells = fullcells_width + one_or_zero::<usize>(remainder_width_cell > 0);
         let height_in_cells = fullcells_height + one_or_zero::<usize>(remainder_height_cell > 0);
+        const MAX_IMAGE_CELLS: usize = 1_000_000;
+        anyhow::ensure!(
+            width_in_cells.saturating_mul(height_in_cells) <= MAX_IMAGE_CELLS,
+            "a picture over {width_in_cells}x{height_in_cells} cells is larger than {MAX_IMAGE_CELLS} cells"
+        );
         let height_in_cells = if params.do_not_move_cursor {
             height_in_cells.min(self.screen().physical_rows - self.cursor.y as usize)
         } else {

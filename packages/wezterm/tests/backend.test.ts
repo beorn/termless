@@ -730,6 +730,18 @@ describe.skipIf(nativeBuildError !== null)(
       }
     })
 
+    test.each([
+      ["without a cell size", undefined, "a=T,f=32,s=1,v=1", ""],
+      ["with an empty part to show", { cellWidth: 8, cellHeight: 16 }, "a=T,f=32,s=1,v=1,x=1,c=1", ""],
+      ["over four billion columns", { cellWidth: 8, cellHeight: 16 }, "a=T,f=32,s=1,v=1,c=4000000000", ""],
+      ["as sixel without a cell size", undefined, "", "\x1bPq#0;2;0;0;0#0~~\x1b\\"],
+    ])("goes on after a picture %s", (_name, pixelGeometry, keys, sixel) => {
+      backend.init({ cols: 20, rows: 5, ...(pixelGeometry === undefined ? {} : { pixelGeometry }) })
+      backend.feed(encode(sixel || `\x1b_G${keys};AAAAAA==\x1b\\`))
+      backend.feed(encode("\x1b[Hstill here"))
+      expect(backend.getText()).toContain("still here")
+    })
+
     // Mode getters cannot prove native input encoding or separation from protocol replies.
     describe("paste encoding", () => {
       test("encodes native paste through off/on/off without rendering or dispatching replies", () => {
