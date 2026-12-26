@@ -24,6 +24,8 @@
   - A small `.ttyz` could fill the memory. An entry now stops at the size it
     says, entries can't share their data, and an archive may unpack to 1 GiB.
 - A margin colour can no longer add elements to an exported SVG.
+- Uses vterm.js, vt220.js and vt100.js 0.17.1. Until now a program's output, or a
+  recording of it, could make these three terminals fail or never return.
 
 ### Changed
 

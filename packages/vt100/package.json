@@ -45,7 +45,7 @@
     "build": "tsdown"
   },
   "dependencies": {
-    "vt100.js": "0.17.0"
+    "vt100.js": "0.17.1"
   },
   "peerDependencies": {
     "@termless/core": "^0.15.3"
