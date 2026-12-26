@@ -51,7 +51,7 @@
     "@napi-rs/canvas": "1.2.1",
     "@resvg/resvg-js": "2.6.2",
     "@silvery/commander": "0.31.1",
-    "@termless/vterm": "0.15.1",
+    "@termless/vterm": "0.15.3",
     "loggily": "0.14.0",
     "react": "19.3.1",
     "silvery": "0.31.1",
