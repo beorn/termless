@@ -429,10 +429,19 @@ describe("screenshotSvg", () => {
     expect(svg).toContain(`fill="#1a1a2e"`)
   })
 
-  test("marginFill can't add elements to the picture", () => {
-    const term = createMockReadable(["Hi"])
-    const svg = screenshotSvg(term, { margin: 10, marginFill: 'red"/><script>1</script><rect fill="red' })
-    expect(svg).not.toContain("<script")
+  test.each(["marginFill", "foreground", "background", "cursor"])("%s can't add elements to the picture", (key) => {
+    const colour = 'red"/><script>1</script><rect fill="red'
+    const colours = key === "marginFill" ? { marginFill: colour } : { theme: { [key]: colour } }
+    for (const style of ["block", "underline", "beam"] as const)
+      for (const frame of [{}, { margin: 10, padding: 4, windowBar: "colorful", shadow: 8 }] as const) {
+        const term = createMockReadable(["Hi"], {
+          cursor: { visible: true, style },
+          cellOverrides: { "0,1": { inverse: true } },
+        })
+        const svg = screenshotSvg(term, { ...frame, ...colours })
+        expect(svg).not.toContain("<script")
+        if (key !== "marginFill" || "margin" in frame) expect(svg).toContain("red&quot;/&gt;&lt;script&gt;")
+      }
   })
 
   test("combined padding + borderRadius + windowBar + margin", () => {

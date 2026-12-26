@@ -12,6 +12,7 @@
 - With the wezterm backend one small picture could end the whole process. A
   picture that has no place, because the terminal has no cell size in pixels,
   the part to show is empty, or it covers over a million cells, is now left out.
+- The colours of a theme can no longer add elements to an exported SVG.
 
 ## 0.15.3 - 2026-12-26
 

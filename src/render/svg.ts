@@ -317,9 +317,9 @@ function resolveOptions(options?: SvgScreenshotOptions): ResolvedOptions {
     fontSize: options?.fontSize ?? DEFAULT_FONT_SIZE,
     cellWidth: options?.cellWidth ?? DEFAULT_CELL_WIDTH,
     cellHeight: options?.cellHeight ?? DEFAULT_CELL_HEIGHT,
-    themeFg: options?.theme?.foreground ?? DEFAULT_THEME.foreground,
-    themeBg: options?.theme?.background ?? DEFAULT_THEME.background,
-    themeCursor: options?.theme?.cursor ?? DEFAULT_THEME.cursor,
+    themeFg: escapeXml(options?.theme?.foreground ?? DEFAULT_THEME.foreground),
+    themeBg: escapeXml(options?.theme?.background ?? DEFAULT_THEME.background),
+    themeCursor: escapeXml(options?.theme?.cursor ?? DEFAULT_THEME.cursor),
     padding: options?.padding ?? 0,
     borderRadius: options?.borderRadius ?? 0,
     windowBar: options?.windowBar ?? "none",
@@ -327,7 +327,7 @@ function resolveOptions(options?: SvgScreenshotOptions): ResolvedOptions {
     windowTitle: options?.windowTitle ?? null,
     shadow: options?.shadow ?? 0,
     margin: options?.margin ?? 0,
-    marginFill: options?.marginFill ?? null,
+    marginFill: options?.marginFill ? escapeXml(options.marginFill) : null,
     embedFonts: options?.embedFonts ?? false,
   }
 }
@@ -721,7 +721,7 @@ export function screenshotSvg(terminal: Terminal, options?: SvgScreenshotOptions
 
   // Outer margin fill
   if (margin > 0 && marginFill) {
-    parts.push(`<rect width="100%" height="100%" fill="${escapeXml(marginFill)}"/>`)
+    parts.push(`<rect width="100%" height="100%" fill="${marginFill}"/>`)
   }
 
   // Drop shadow — a rounded rect matching the window outline, blurred via the
