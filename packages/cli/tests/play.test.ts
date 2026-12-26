@@ -149,15 +149,16 @@ describe("native Recording playback source", () => {
     }
   })
 
-  it("compares a recording as a recording, never as the text of a tape", async () => {
+  it("never reads anything but a .tape as the text of a tape", async () => {
     const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
     try {
       captureConsole()
       const marker = join(dir, "marker")
       const opts = { backend: "vterm,xtermjs", mode: "separate" }
-      for (const name of ["text.ttyz", "text.TTYZ"]) {
+      for (const name of ["text.ttyz", "text.TTYZ", "text.cast", "text.CAST", "text.txt", "text"]) {
         writeFileSync(join(dir, name), `Set Shell bash\nSleep 300ms\nType "touch ${marker}"\nEnter\nSleep 500ms\n`)
-        await expect(compareAction(join(dir, name), opts)).rejects.toThrow()
+        await expect(compareAction(join(dir, name), opts), name).rejects.toThrow()
+        await expect(playAction(join(dir, name), { speed: 0 }), name).rejects.toThrow()
       }
       const shell = nativeRecording(dir, "commands.tty", {
         commands: [{ kind: "set", at: micros(0), key: "Shell", value: "bash" }],

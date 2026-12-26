@@ -270,7 +270,8 @@ Other input formats reject `--source` instead of silently ignoring it.
 A recording may type into the terminal and set its size, looks and speed. It may
 not start a program (`Set Shell`) or choose where files go (`Set Frames`, a
 `Screenshot` with a path): `play` refuses it. Use your own `.tape` for that, and
-play only tapes you trust.
+play only tapes you trust. `play` and `compare` read only a `.tape` file, or stdin
+(`-`), as a tape; a file with an ending they don't know is refused.
 
 ## `termless compare` {#compare}
 

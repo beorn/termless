@@ -38,15 +38,7 @@ import type { AnimationFrame } from "../../../src/view/animation-types.ts"
 import type { SvgScreenshotOptions, WindowBar } from "../../../src/terminal/types.ts"
 import { withPlainErrors } from "./plain-error.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
-
-/** Read all of stdin as a string. */
-async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = []
-  for await (const chunk of process.stdin) {
-    chunks.push(chunk as Buffer)
-  }
-  return Buffer.concat(chunks).toString("utf-8")
-}
+import { readTape } from "./tape-file.ts"
 
 /** Apply CLI visual polish options to SvgScreenshotOptions. */
 function applyVisualOptions(
@@ -442,13 +434,14 @@ export async function playAction(
     throw new Error("play --source is only valid for native .tty/.ttyz recordings; omit it for .tape/.cast/stdin")
   }
 
-  // stdin support: read from stdin if file is "-"
+  if (file.toLowerCase().endsWith(".cast")) {
+    await playCast(readFileSync(resolve(file), "utf-8"), opts)
+    return
+  }
+
   let source: string
-  let fileName: string
-  if (file === "-") {
-    source = await readStdin()
-    fileName = "stdin"
-  } else if (isNativeRecording) {
+  const fileName = file === "-" ? "stdin" : file
+  if (isNativeRecording) {
     const recording = readRecording(resolve(file))
     const replaySource = recordingPlaySource(recording, opts.source)
     if (replaySource === "io") {
@@ -456,20 +449,12 @@ export async function playAction(
       return
     }
     source = generateTape(recording)
-    fileName = file
   } else {
-    source = readFileSync(resolve(file), "utf-8")
-    fileName = file
+    source = await readTape(file)
   }
 
   const outputs = opts.output ?? []
   const firstOutput = outputs[0]
-
-  // Detect format by extension
-  if (file.endsWith(".cast")) {
-    await playCast(source, opts)
-    return
-  }
 
   const tape = parseTape(source)
 

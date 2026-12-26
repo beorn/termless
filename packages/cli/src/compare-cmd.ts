@@ -32,22 +32,14 @@ import {
   type CanvasBackendSpec,
   type CompareMode,
 } from "@termless/core"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { parseTape } from "../../../src/recording/tape/parser.ts"
 import { withPlainErrors } from "./plain-error.ts"
 import { compareSeparateOutputDir, resolveBackendNames, writeComparisonOutput } from "./play-cmd.ts"
+import { readTape } from "./tape-file.ts"
 
 const parseNum = (v: string) => parseInt(v, 10)
-
-/** Read all of stdin as a string. */
-async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = []
-  for await (const chunk of process.stdin) {
-    chunks.push(chunk as Buffer)
-  }
-  return Buffer.concat(chunks).toString("utf-8")
-}
 
 /** Options for the `compare` verb. */
 export interface CompareCliOpts {
@@ -71,11 +63,8 @@ export interface CompareCliOpts {
  * @param opts Compare options — backends, mode, output, dimensions.
  */
 export async function compareAction(file: string, opts: CompareCliOpts): Promise<void> {
-  let source: string
-  if (file === "-") source = await readStdin()
-  else if (isTtyPath(file) || isTtyzPath(file)) source = generateTape(readRecording(resolve(file)))
-  else source = readFileSync(resolve(file), "utf-8")
-  const tape = parseTape(source)
+  const isRecording = isTtyPath(file) || isTtyzPath(file)
+  const tape = parseTape(isRecording ? generateTape(readRecording(resolve(file))) : await readTape(file))
 
   const backends = resolveBackendNames(opts.backend)
   if (!backends || backends.length < 2) {
