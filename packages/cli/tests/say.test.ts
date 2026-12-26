@@ -9,6 +9,7 @@ import { redraw, visible } from "../src/say.ts"
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
 const clipboard = "\x1b]52;c;aGk=\x07"
+const nameRefusedBySystem = process.platform === "win32"
 let dir: string
 
 beforeEach(() => {
@@ -51,7 +52,7 @@ describe("a file's control characters are shown, never carried out", () => {
     mkdirSync(join(dir, "shots"))
     writeFileSync(join(dir, "a.tape"), `Screenshot shots/${clipboard}.png\n`)
     const out = run("play", "-b", "xtermjs", "a.tape")
-    expect(out).toContain("Screenshot saved: shots/\\x1b]52;c;aGk=\\x07.png")
+    expect(out).toContain(nameRefusedBySystem ? "ENOENT" : "Screenshot saved: shots/\\x1b]52;c;aGk=\\x07.png")
     expect(out).not.toContain("\x1b]52")
   })
 
