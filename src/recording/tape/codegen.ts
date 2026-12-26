@@ -45,17 +45,14 @@ export interface GenerateTapeOptions {
   /**
    * `true` only for a recording you made yourself. A tape can start a program
    * and choose where files go, so by default a recording that asks for that is
-   * refused. Default: `false`.
+   * refused, and so is anything not known to be harmless, judged by the tape
+   * text that would come out. Default: `false`.
    */
   trusted?: boolean
 }
 
 const DEFAULT_SLEEP_THRESHOLD = 250_000
 
-/**
- * What a recording may set: its size, its looks and its speed. Everything else
- * is refused, so a setting added later is refused until it is listed here.
- */
 const RECORDING_SETTINGS = new Set([
   "Width",
   "Height",
@@ -92,10 +89,6 @@ function refusal(cmd: TapeCommand): string | null {
   return RECORDING_COMMANDS.has(cmd.type) ? null : `"${cmd.type}"`
 }
 
-/**
- * Judges what the parser reads out of the generated lines, not the commands
- * they came from, so nothing gets past by the way it is written.
- */
 function assertHarmless(lines: string[]): void {
   for (const cmd of parseTape(lines.join("\n")).commands) {
     const why = refusal(cmd)
