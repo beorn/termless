@@ -149,7 +149,7 @@ export async function compareAction(file: string, opts: CompareCliOpts): Promise
   if (mode === "separate") {
     for (const s of result.screenshots) {
       const outputDir = compareSeparateOutputDir(firstOutput)
-      mkdirSync(outputDir, { recursive: true })
+      mkdirSync(resolve(outputDir), { recursive: true })
       const path = `${outputDir}/${s.backend}.png`
       dropLink(path)
       writeFileSync(path, s.png)

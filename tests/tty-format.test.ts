@@ -284,8 +284,8 @@ describe(".tty/.ttyz — round-trips and encoding-blindness", () => {
       expect(readdirSync(dir, { recursive: true }).sort()).toEqual([
         "bad.ttyz",
         "inner",
-        "inner/target",
-        "inner/target/mine.txt",
+        join("inner", "target"),
+        join("inner", "target", "mine.txt"),
       ])
     } finally {
       rmSync(dir, { recursive: true, force: true })
