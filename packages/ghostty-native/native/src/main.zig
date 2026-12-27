@@ -717,12 +717,13 @@ fn resetTerm(handle: *TerminalHandle) void {
 
 // ─── Text extraction ────────────────────────────────────
 
-fn getText(handle: *TerminalHandle) ![]const u8 {
+fn getText(js: *napigen.JsContext, handle: *TerminalHandle) !napigen.napi_value {
     const str = try handle.terminal.screens.active.dumpStringAlloc(allocator, .{ .screen = .{} });
-    return str;
+    defer allocator.free(str);
+    return js.createString(str);
 }
 
-fn getTextRange(handle: *TerminalHandle, start_row: u32, start_col: u16, end_row: u32, end_col: u16) ![]const u8 {
+fn getTextRange(js: *napigen.JsContext, handle: *TerminalHandle, start_row: u32, start_col: u16, end_row: u32, end_col: u16) !napigen.napi_value {
     // Zig 0.15: ArrayList is unmanaged, allocator passed to each call
     var result_buf: std.ArrayList(u8) = .empty;
     defer result_buf.deinit(allocator);
@@ -730,7 +731,7 @@ fn getTextRange(handle: *TerminalHandle, start_row: u32, start_col: u16, end_row
     const screen = handle.terminal.screens.active;
     const pages = &screen.pages;
     const total_rows = getScrollback(handle).total_lines;
-    if (start_row >= total_rows or start_row > end_row) return try allocator.alloc(u8, 0);
+    if (start_row >= total_rows or start_row > end_row) return js.createString("");
     const last_row = @min(end_row, total_rows - 1);
 
     var row: u32 = start_row;
@@ -752,9 +753,7 @@ fn getTextRange(handle: *TerminalHandle, start_row: u32, start_col: u16, end_row
         }
     }
 
-    const out = try allocator.alloc(u8, result_buf.items.len);
-    @memcpy(out, result_buf.items);
-    return out;
+    return js.createString(result_buf.items);
 }
 
 fn appendCellTextFromCell(buf: *std.ArrayList(u8), cell: *const Cell, page: Page) !void {
@@ -810,7 +809,7 @@ const JsCell = struct {
     overline: bool,
 };
 
-fn readCellAt(handle: *TerminalHandle, row: u32, col: u16) JsCell {
+fn readCellAt(js: *napigen.JsContext, handle: *TerminalHandle, row: u32, col: u16) JsCell {
     const screen = handle.terminal.screens.active;
     const pages = &screen.pages;
 
@@ -950,9 +949,8 @@ fn readCellAt(handle: *TerminalHandle, row: u32, col: u16) JsCell {
         .spacer_head => 0, // treated as narrow for our purposes
     };
 
-    // Copy text to stable allocation
     const text = if (text_pos > 0) blk: {
-        const t = allocator.alloc(u8, text_pos) catch break :blk "";
+        const t = js.arena.allocator().alloc(u8, text_pos) catch break :blk "";
         @memcpy(t, text_buf[0..text_pos]);
         break :blk t;
     } else "";
@@ -1012,14 +1010,14 @@ fn defaultCell() JsCell {
     };
 }
 
-fn getCell(handle: *TerminalHandle, row: u32, col: u16) JsCell {
-    return readCellAt(handle, row, col);
+fn getCell(js: *napigen.JsContext, handle: *TerminalHandle, row: u32, col: u16) JsCell {
+    return readCellAt(js, handle, row, col);
 }
 
 fn getLine(js: *napigen.JsContext, handle: *TerminalHandle, row: u32) !napigen.napi_value {
     const arr = try js.createArrayWithLength(handle.cols);
     for (0..handle.cols) |col| {
-        const cell = readCellAt(handle, row, @intCast(col));
+        const cell = readCellAt(js, handle, row, @intCast(col));
         try js.setElement(arr, @intCast(col), try js.write(cell));
     }
     return arr;

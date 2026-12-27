@@ -966,6 +966,30 @@ describe.skipIf(nativeBuildError !== null)(
     })
   },
 )
+
+type NativeBackend = ReturnType<typeof createGhosttyNativeBackend>
+
+describe.skipIf(nativeBuildError !== null)("Ghostty native: 30,000 reads of a full screen don't add 40 MB", () => {
+  test.each([
+    ["getText", 30_000, (backend: NativeBackend) => backend.getText()],
+    ["getTextRange", 30_000, (backend: NativeBackend) => backend.getTextRange(0, 0, 23, 80)],
+  ] as const)("%s", (_name, reads, read) => {
+    const backend = createGhosttyNativeBackend()
+    try {
+      backend.init({ cols: 80, rows: 24 })
+      backend.feed(new TextEncoder().encode("x".repeat(80 * 24)))
+      const megabytes = (count: number) => {
+        for (let i = 0; i < count; i++) read(backend)
+        return process.memoryUsage().rss / 1e6
+      }
+      const before = megabytes(reads / 3)
+      expect(megabytes(reads) - before).toBeLessThan(40)
+    } finally {
+      backend.destroy()
+    }
+  })
+})
+
 // @failure libghostty-vt reports unknown OSC numbers through its unknown_sequence callback, and this adapter left that
 //   capture disabled, so OSC 633 and 633 E stayed To do for the native Ghostty library.
 // @level l0
