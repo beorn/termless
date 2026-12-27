@@ -10,12 +10,8 @@ import { createAlacrittyBackend } from "../packages/alacritty/src/backend.ts"
 import { createGhosttyNativeBackend } from "../packages/ghostty-native/src/backend.ts"
 import { createGhosttyBackend } from "../packages/ghostty/src/backend.ts"
 import { createKittyBackend } from "../packages/kitty/src/backend.ts"
-import { createLibvtermBackend } from "../packages/libvterm/src/backend.ts"
 import { resolve as resolvePeekaboo } from "../packages/peekaboo/src/index.ts"
 import { createVt100RustBackend } from "../packages/vt100-rust/src/backend.ts"
-import { createVt100Backend } from "../packages/vt100/src/backend.ts"
-import { createVt220Backend } from "../packages/vt220/src/backend.ts"
-import { createVtermBackend } from "../packages/vterm/src/backend.ts"
 import { createWeztermBackend } from "../packages/wezterm/src/backend.ts"
 
 const asShipped = { cols: 80, rows: 24, asShipped: true }
@@ -25,11 +21,7 @@ test.each([
   ["ghostty-native", createGhosttyNativeBackend],
   ["ghostty", createGhosttyBackend],
   ["kitty", createKittyBackend],
-  ["libvterm", createLibvtermBackend],
   ["vt100-rust", createVt100RustBackend],
-  ["vt100", createVt100Backend],
-  ["vt220", createVt220Backend],
-  ["vterm", createVtermBackend],
   ["wezterm", createWeztermBackend],
 ])("%s refuses asShipped, given at the start or at init", (name, create) => {
   const refusal = `${name} backend: asShipped is not supported`
@@ -37,6 +29,9 @@ test.each([
   expect(() => create().init(asShipped)).toThrow(refusal)
 })
 
-test("peekaboo refuses it where it is asked for", async () => {
-  await expect(resolvePeekaboo(asShipped)).rejects.toThrow("peekaboo backend: asShipped is not supported")
+test("peekaboo refuses it too", async () => {
+  const refusal = "peekaboo backend: asShipped is not supported"
+  await expect(resolvePeekaboo(asShipped)).rejects.toThrow(refusal)
+  const peekaboo = await resolvePeekaboo()
+  expect(() => peekaboo.init(asShipped)).toThrow(refusal)
 })

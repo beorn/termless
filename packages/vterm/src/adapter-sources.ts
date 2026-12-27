@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/vterm/src/backend.ts",
-      blobOid: "bcc4743ea75894d3606c3b67a638daf38ae36fa1",
+      blobOid: "a2d8ba73693b7fe99e4959fc018df6ff3fc9c759",
     },
   ],
 } as const

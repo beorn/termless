@@ -18,7 +18,8 @@ export interface TerminalOptions {
   pixelGeometry?: { cellWidth: number; cellHeight: number }
   /**
    * Run the library with the settings it ships: the adapter switches nothing on, loads no add-on and writes no reply or
-   * mouse report of its own. For measuring what a library does by itself. A backend that can't do this refuses it.
+   * mouse report of its own. For measuring what a library does by itself. Given at creation it stays through every init that doesn't
+   * say otherwise. A backend that can't do this refuses it.
    */
   asShipped?: boolean
 }

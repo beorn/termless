@@ -221,7 +221,7 @@ export function createXtermBackend(
   // The cell size the caller declared for this headless engine: xterm.js has no renderer to know one, so CSI 14 t and
   // 16 t are answered from it (#45555), and stay unanswered when the caller declared none.
   let pixelGeometry: { cellWidth: number; cellHeight: number } | undefined
-  let asShipped = false
+  let asShipped = opts?.asShipped ?? false
 
   function instancePaletteToRgb(index: number): Color {
     return palette[index] ?? paletteToRgb(index)
@@ -291,11 +291,12 @@ export function createXtermBackend(
   }
 
   function init(options: TerminalOptions & { winLines?: boolean }): void {
-    pixelGeometry = declaredPixelGeometry("xterm.js", options)
-    asShipped = options.asShipped === true
-    if (asShipped && options.winLines === true) {
+    const nextAsShipped = options.asShipped ?? asShipped
+    if (nextAsShipped && options.winLines === true) {
       throw new Error("xterm.js backend: winLines switches on what xterm.js ships off; it can't go with asShipped")
     }
+    pixelGeometry = declaredPixelGeometry("xterm.js", options)
+    asShipped = nextAsShipped
     cwdHandler?.dispose()
     cwdHandler = null
     cwdPropertyHandler?.dispose()
@@ -348,25 +349,28 @@ export function createXtermBackend(
     }
 
     const parser = term.parser
-    notificationHandler = parser.registerOscHandler(9, (payload) => {
-      instanceNotifications.push(payload)
-      return false
-    })
-    osc777Handler = parser.registerOscHandler(777, (payload) => {
-      instanceOsc777Payloads.push(payload)
-      return false
-    })
-    cwdHandler = parser.registerOscHandler(7, (payload) => {
-      instanceCwd.value = payload === "" ? null : payload
-      return false
-    })
-    cwdPropertyHandler = parser.registerOscHandler(633, (payload) => {
-      if (payload.startsWith("P;Cwd=")) {
-        const value = payload.slice(6)
-        instanceCwd.value = value === "" ? null : value
-      }
-      return false
-    })
+    // xterm.js does nothing with these four; the notes are ours.
+    if (!asShipped) {
+      notificationHandler = parser.registerOscHandler(9, (payload) => {
+        instanceNotifications.push(payload)
+        return false
+      })
+      osc777Handler = parser.registerOscHandler(777, (payload) => {
+        instanceOsc777Payloads.push(payload)
+        return false
+      })
+      cwdHandler = parser.registerOscHandler(7, (payload) => {
+        instanceCwd.value = payload === "" ? null : payload
+        return false
+      })
+      cwdPropertyHandler = parser.registerOscHandler(633, (payload) => {
+        if (payload.startsWith("P;Cwd=")) {
+          const value = payload.slice(6)
+          instanceCwd.value = value === "" ? null : value
+        }
+        return false
+      })
+    }
 
     title = ""
     term.onTitleChange((t: string) => {
@@ -450,7 +454,6 @@ export function createXtermBackend(
       scrollbackLimit: opts.scrollbackLimit,
       pixelGeometry: opts.pixelGeometry,
       winLines: opts.winLines,
-      asShipped: opts.asShipped,
     })
   }
 

@@ -7,6 +7,7 @@
  */
 import xterm from "@xterm/headless"
 import { expect, test } from "vitest"
+import { createTerminal } from "../../../src/terminal/terminal.ts"
 import { createXtermBackend } from "../src/backend.ts"
 
 const size = { cols: 80, rows: 24 }
@@ -29,6 +30,7 @@ async function original(bytes: string, narrowTo?: number): Promise<Seen> {
 
 function adapter(bytes: string, asShipped: boolean, narrowTo?: number): Seen {
   const backend = createXtermBackend({ ...size, pixelGeometry, asShipped })
+  if (asShipped) createTerminal({ backend, ...size })
   let replies = ""
   backend.onResponse = (data) => (replies += new TextDecoder().decode(data))
   backend.feed(new TextEncoder().encode(bytes))
@@ -68,5 +70,28 @@ test("the library's own answers stay", async () => {
 })
 
 test("winLines, which xterm.js ships off, can't go with asShipped", () => {
-  expect(() => createXtermBackend({ ...size, asShipped: true, winLines: true })).toThrow("can't go with asShipped")
+  const backend = createXtermBackend(size)
+  expect(() => backend.init({ ...size, asShipped: true, winLines: true } as typeof size)).toThrow(
+    "can't go with asShipped",
+  )
+  let replies = ""
+  backend.onResponse = (data) => (replies += new TextDecoder().decode(data))
+  backend.feed(new TextEncoder().encode("\x1b]10;?\x07"))
+  expect(replies, "a refused init leaves the terminal as it was").toContain("]10;rgb:")
+})
+
+test.each([
+  ["notification", "\x1b]9;hello\x07"],
+  ["notification (777)", "\x1b]777;notify;a;b\x07"],
+  ["working folder", "\x1b]7;file://h/one\x07"],
+  ["working folder (633)", "\x1b]633;P;Cwd=/one\x07"],
+])("%s: xterm.js does nothing with it, so asShipped notes nothing", (_name, bytes) => {
+  const noted = (asShipped: boolean) => {
+    const backend = createXtermBackend({ ...size, asShipped })
+    createTerminal({ backend, ...size })
+    backend.feed(new TextEncoder().encode(bytes))
+    return [...backend.getNotifications(), ...backend.getOsc777Payloads(), backend.getCwd()].filter(Boolean)
+  }
+  expect(noted(true)).toEqual([])
+  expect(noted(false)).toHaveLength(1)
 })

@@ -30,7 +30,7 @@ import type {
 } from "@termless/core"
 import { encodeKeyToAnsi, encodeMouseReport, type MouseEncodingState } from "@termless/core"
 import { vtermEngineIdentity } from "./engine-identity.ts"
-import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
 
 // ═══════════════════════════════════════════════════════
 // Backend factory
@@ -112,11 +112,11 @@ export function createVtermBackend(
   AdapterSourcesExtension &
   MouseEncodingExtension &
   PasteEncodingExtension {
-  refuseAsShipped("vterm", opts)
   let screen: Screen | null = null
   let stopOsc777: (() => void) | null = null
   let osc777Payloads: string[] = []
   let clipboardWrites: ClipboardWrite[] = []
+  let asShipped = opts?.asShipped ?? false
 
   function ensureScreen(): Screen {
     if (!screen) throw new Error("vterm backend not initialized — call init() first")
@@ -124,8 +124,11 @@ export function createVtermBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("vterm", options)
     const geometry = declaredPixelGeometry("vterm", options)
+    // vterm.js writes no mouse report: the encoder is ours.
+    asShipped = options.asShipped ?? asShipped
+    if (asShipped) capabilities.extensions.delete("mouse-encoding")
+    else capabilities.extensions.add("mouse-encoding")
     stopOsc777?.()
     stopOsc777 = null
     osc777Payloads = []
@@ -145,9 +148,11 @@ export function createVtermBackend(
         }
       },
     })
-    stopOsc777 = screen.tapParser((event) => {
-      if (event.kind === "osc" && event.code === 777) instanceOsc777Payloads.push(event.data)
-    })
+    if (!asShipped) {
+      stopOsc777 = screen.tapParser((event) => {
+        if (event.kind === "osc" && event.code === 777) instanceOsc777Payloads.push(event.data)
+      })
+    }
   }
 
   function destroy(): void {
@@ -441,6 +446,7 @@ export function createVtermBackend(
       return ensureScreen().encodePaste(text)
     },
     encodeMouse(event) {
+      if (!capabilities.extensions.has("mouse-encoding")) throw new Error("vterm.js as shipped encodes no mouse report")
       const modes = ensureScreen().signals.modes$.get()
       const tracking = modes.mouseTrackingMode
       if (tracking !== 0 && tracking !== 9 && tracking !== 1000 && tracking !== 1002 && tracking !== 1003) {

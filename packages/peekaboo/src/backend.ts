@@ -29,6 +29,7 @@ import { spawnSync } from "node:child_process"
 import { createVtermBackend } from "../../vterm/src/backend.ts"
 import { spawnPty, type PtyHandle } from "../../../src/terminal/pty.ts"
 import { exec, execDetached, readFileAsBuffer } from "./exec.ts"
+import { refuseAsShipped } from "../../../src/terminal/types.ts"
 import type {
   TerminalBackend,
   TerminalOptions,
@@ -442,6 +443,7 @@ const DEFAULT_ROWS = 24
  *   const png = await backend.takeScreenshot()  // from real terminal (PTY #1, may differ!)
  */
 export function createPeekabooBackend(opts?: PeekabooOptions): PeekabooBackend {
+  refuseAsShipped("peekaboo", opts)
   const app = opts?.app ?? "ghostty"
   const visual = opts?.visual ?? false
 
@@ -457,6 +459,7 @@ export function createPeekabooBackend(opts?: PeekabooOptions): PeekabooBackend {
   // ── TerminalBackend: Lifecycle ──
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("peekaboo", options)
     dataBackend.init(options)
     currentCols = options.cols
     currentRows = options.rows

@@ -42,7 +42,6 @@ import type {
 import type { Mode } from "@termless/core/io"
 import { isNamedKey } from "../../../src/terminal/key-mapping.ts"
 import { adapterDeclaration } from "./adapter-sources.ts"
-import { refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // oxlint-disable-next-line typescript/no-deprecated -- The registered adapter still implements this lifecycle.
 type LegacyBackend = TerminalBackend
@@ -236,13 +235,13 @@ export function createLibvtermBackend(
   MouseEncodingExtension &
   PasteEncodingExtension &
   OscMetadataExtension {
-  refuseAsShipped("libvterm", opts)
   const configuredLimit = checkedScrollbackLimit(opts?.scrollbackLimit ?? DEFAULT_SCROLLBACK_LIMIT)
   // Private VTerm*: callers cannot send raw paste boundaries into this backend's reply sink.
   let vt: number = 0
   let screen: number = 0 // VTermScreen* pointer
   let state: number = 0 // VTermState* pointer
   let output: number = 0 // TermlessOutputSink* holding replies until feed() drains them
+  let asShipped = opts?.asShipped ?? false
   let writes: ClipboardWrite[] = [] // each OSC 52 set the selection callback accepted, this instance (#38825)
   let module: LibvtermModule | null = mod ?? getLoadedModule()
   let cols = opts?.cols ?? DEFAULT_COLS
@@ -264,8 +263,9 @@ export function createLibvtermBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("libvterm", options)
-    const historyLimit = checkedScrollbackLimit(options.scrollbackLimit ?? configuredLimit)
+    asShipped = options.asShipped ?? asShipped
+    // libvterm hands scrolled rows to its host and keeps none: as shipped, we keep none either.
+    const historyLimit = asShipped ? 0 : checkedScrollbackLimit(options.scrollbackLimit ?? configuredLimit)
     // Clean up previous instance if re-initializing
     destroy()
     writes = []
@@ -302,13 +302,13 @@ export function createLibvtermBackend(
       throw new Error("libvterm cursor observation allocation failed")
     }
     module.termless_vterm_screen_observe_props(screen, cursorPropsPtr)
-    module.termless_vterm_observer_enable_reflow(screen, cursorPropsPtr)
+    if (!asShipped) module.termless_vterm_observer_enable_reflow(screen, cursorPropsPtr)
 
     // Enable the screen (required for get_cell to work)
     module.vterm_screen_reset(screen, 1)
 
     // Enable alt screen support
-    module.vterm_screen_enable_altscreen(screen, 1)
+    if (!asShipped) module.vterm_screen_enable_altscreen(screen, 1)
 
     // Allocate reusable cell struct
     cellPtr = module._malloc(CELL_SIZE)
@@ -660,6 +660,8 @@ export function createLibvtermBackend(
 
   function getCwd(): string | null {
     const m = ensureInit()
+    // libvterm knows neither folder nor notifications: the notes are our observer's, so as shipped there are none.
+    if (asShipped) return null
     const ptr = m.termless_vterm_screen_get_cwd(cursorPropsPtr)
     if (!ptr) return null
     const len = m.termless_vterm_screen_get_cwd_len(cursorPropsPtr)
@@ -670,6 +672,7 @@ export function createLibvtermBackend(
 
   function getNotifications(): readonly string[] {
     const m = ensureInit()
+    if (asShipped) return []
     const count = m.termless_vterm_notification_count(cursorPropsPtr)
     return Array.from({ length: count }, (_, index) => {
       const len = m.termless_vterm_notification_len(cursorPropsPtr, index)
@@ -679,6 +682,7 @@ export function createLibvtermBackend(
 
   function getOsc777Payloads(): readonly string[] {
     const m = ensureInit()
+    if (asShipped) return []
     const count = m.termless_vterm_osc777_count(cursorPropsPtr)
     return Array.from({ length: count }, (_, index) => {
       const len = m.termless_vterm_osc777_len(cursorPropsPtr, index)
