@@ -95,3 +95,20 @@ test.each([
   expect(noted(true)).toEqual([])
   expect(noted(false)).toHaveLength(1)
 })
+
+test("xterm.js only tells its host about a changed palette color, so asShipped recolors no cell", async () => {
+  const bytes = "\x1b[31mA\x1b]4;1;rgb:01/02/03\x07B"
+  const library = new xterm.Terminal({ ...size, allowProposedApi: true })
+  await new Promise<void>((done) => library.write(bytes, done))
+  const line = library.buffer.active.getLine(0)
+  expect([line?.getCell(0)?.getFgColor(), line?.getCell(1)?.getFgColor()]).toEqual([1, 1])
+  const colors = (asShipped: boolean) => {
+    const backend = createXtermBackend({ ...size, asShipped })
+    createTerminal({ backend, ...size })
+    backend.feed(new TextEncoder().encode(bytes))
+    return [backend.getCell(0, 0).fg, backend.getCell(0, 1).fg]
+  }
+  const red = { r: 128, g: 0, b: 0 }
+  expect(colors(true)).toEqual([red, red])
+  expect(colors(false)).not.toContainEqual(red)
+})

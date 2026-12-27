@@ -251,7 +251,7 @@ export function createXtermBackend(
 
   /** Send a report the parser raised but only its host can answer, over the same onResponse channel as engine replies. */
   function report(text: string): void {
-    if (!asShipped && backend.onResponse) backend.onResponse(new TextEncoder().encode(text))
+    if (backend.onResponse) backend.onResponse(new TextEncoder().encode(text))
   }
 
   function coreOf(t: XTerminal): XtermInternalCore {
@@ -383,40 +383,42 @@ export function createXtermBackend(
     if (typeof inputHandler?.onColor !== "function") {
       throw new Error("xterm.js headless color-event API is unavailable (_core._inputHandler.onColor)")
     }
-    inputHandler.onColor((events: readonly XtermColorEvent[]) => {
-      if (!Array.isArray(events as unknown)) {
-        throw new Error("xterm.js headless color-event payload is invalid")
-      }
-      for (const ev of events) {
-        if (ev.type === 1) {
-          const color = ev.color
-          if (typeof ev.index === "number" && color !== undefined && color.length === 3) {
-            const rgb = { r: color[0], g: color[1], b: color[2] }
-            const slot = SLOT_OF_INDEX[ev.index]
-            // OSC 4 sets a palette entry; OSC 10/11/12 set the default slots xterm.js reports as 256/257/258.
-            if (slot !== undefined) slots[slot] = rgb
-            else if (ev.index >= 0 && ev.index < 256) palette[ev.index] = rgb
-          }
-        } else if (ev.type === 2) {
-          if (ev.index === undefined) {
-            for (let i = 0; i < 256; i++) {
-              palette[i] = { ...paletteToRgb(i) }
-            }
-          } else if (typeof ev.index === "number" && ev.index >= 0 && ev.index < 256) {
-            palette[ev.index] = { ...paletteToRgb(ev.index) }
-          } else if (typeof ev.index === "number") {
-            const slot = SLOT_OF_INDEX[ev.index]
-            // OSC 110/111/112 go back to the default the terminal started with.
-            if (slot !== undefined) slots[slot] = undefined
-          }
-        } else if (ev.type === 0 && typeof ev.index === "number") {
-          // A report request (OSC 4 ; n ; ?, OSC 10/11/12 ; ?). xterm.js parses it and hands it to the host; the host
-          // answers with the colour it holds, in the same OSC form (#45555).
-          const reply = colourReport(ev.index)
-          if (reply !== undefined) report(reply)
+    // xterm.js tells its host about colors and keeps none itself: as shipped, we neither store nor answer.
+    if (!asShipped)
+      inputHandler.onColor((events: readonly XtermColorEvent[]) => {
+        if (!Array.isArray(events as unknown)) {
+          throw new Error("xterm.js headless color-event payload is invalid")
         }
-      }
-    })
+        for (const ev of events) {
+          if (ev.type === 1) {
+            const color = ev.color
+            if (typeof ev.index === "number" && color !== undefined && color.length === 3) {
+              const rgb = { r: color[0], g: color[1], b: color[2] }
+              const slot = SLOT_OF_INDEX[ev.index]
+              // OSC 4 sets a palette entry; OSC 10/11/12 set the default slots xterm.js reports as 256/257/258.
+              if (slot !== undefined) slots[slot] = rgb
+              else if (ev.index >= 0 && ev.index < 256) palette[ev.index] = rgb
+            }
+          } else if (ev.type === 2) {
+            if (ev.index === undefined) {
+              for (let i = 0; i < 256; i++) {
+                palette[i] = { ...paletteToRgb(i) }
+              }
+            } else if (typeof ev.index === "number" && ev.index >= 0 && ev.index < 256) {
+              palette[ev.index] = { ...paletteToRgb(ev.index) }
+            } else if (typeof ev.index === "number") {
+              const slot = SLOT_OF_INDEX[ev.index]
+              // OSC 110/111/112 go back to the default the terminal started with.
+              if (slot !== undefined) slots[slot] = undefined
+            }
+          } else if (ev.type === 0 && typeof ev.index === "number") {
+            // A report request (OSC 4 ; n ; ?, OSC 10/11/12 ; ?). xterm.js parses it and hands it to the host; the host
+            // answers with the colour it holds, in the same OSC form (#45555).
+            const reply = colourReport(ev.index)
+            if (reply !== undefined) report(reply)
+          }
+        }
+      })
 
     if (typeof inputHandler.onRequestWindowsOptionsReport !== "function") {
       throw new Error(
