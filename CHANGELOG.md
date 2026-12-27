@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.15.5 - 2026-12-26
+
+### Security
+
+- With the libvterm and alacritty backends a few kilobytes of output could keep
+  the process busy for many seconds or take any amount of memory, by asking for
+  a large clipboard again and again. The replies to one `feed` now stop at
+  8 MiB. A query beyond that gets no reply and is listed by
+  `getUnhandledSequences()` as OSC 52.
+
+### Fixed
+
+- The ghostty-native backend lost the memory of every text it returned: about
+  4 KB for each `getText()` of a full 80 by 24 screen.
+
 ## 0.15.4 - 2026-12-26
 
 ### Security
