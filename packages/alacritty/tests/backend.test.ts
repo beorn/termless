@@ -99,11 +99,20 @@ describeNative("alacritty accepted clipboard callbacks", () => {
   test("asShipped: no Kitty keyboard, no clipboard reading, no mouse encoder of ours (#48916)", () => {
     const seen = [true, false].map((asShipped) => {
       const backend = createAlacrittyBackend({ asShipped })
+      const refused = { cols: 80, rows: 24, asShipped: !asShipped, pixelGeometry: { cellWidth: 0, cellHeight: 1 } }
+      expect(() => backend.init(refused), "a refused start changes nothing").toThrow("positive integer")
+      const mouse = backend as unknown as MouseEncodingExtension
+      if (asShipped)
+        expect(() => mouse.encodeMouse({ x: 1, y: 1, button: "left", action: "press" })).toThrow("as shipped")
       backend.init({ cols: 80, rows: 24 })
       let replies = ""
       backend.onResponse = (data) => (replies += new TextDecoder().decode(data))
       feedText(backend, "\x1b[?u")
-      return [replies, backend.getClipboardState?.()?.control?.[0], backend.capabilities.extensions.has("mouse-encoding")]
+      return [
+        replies,
+        backend.getClipboardState?.()?.control?.[0],
+        backend.capabilities.extensions.has("mouse-encoding"),
+      ]
     })
     expect(seen).toEqual([
       ["", "osc52=OnlyCopy", false],

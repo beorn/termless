@@ -267,8 +267,8 @@ export function createWeztermBackend(
 
   function init(options: TerminalOptions): void {
     const mod = ensureNative()
-    if (!mod.HONORS_AS_SHIPPED) refuseAsShipped("wezterm", { asShipped: options.asShipped ?? asShipped })
-    asShipped = options.asShipped ?? asShipped
+    const nextAsShipped = options.asShipped ?? asShipped
+    if (!mod.HONORS_AS_SHIPPED) refuseAsShipped("wezterm", { asShipped: nextAsShipped })
 
     cols = options.cols
     rows = options.rows
@@ -280,8 +280,9 @@ export function createWeztermBackend(
       options.scrollbackLimit ?? 1000,
       geometry?.cellWidth,
       geometry?.cellHeight,
-      asShipped,
+      nextAsShipped,
     )
+    asShipped = nextAsShipped
   }
 
   // Eagerly init if opts provided

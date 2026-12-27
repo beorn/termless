@@ -83,6 +83,8 @@ describe.skipIf(nativeBuildError !== null)(
     test("asShipped: neither Kitty keyboard nor Kitty graphics (#48916)", () => {
       const replies = [true, false].map((asShipped) => {
         const own = createWeztermBackend({ asShipped })
+        const refused = { cols: 80, rows: 24, asShipped: !asShipped, pixelGeometry: { cellWidth: 0, cellHeight: 1 } }
+        expect(() => own.init(refused), "a refused start changes nothing").toThrow("positive integer")
         own.init({ cols: 80, rows: 24 })
         let text = ""
         own.onResponse = (data) => (text += new TextDecoder().decode(data))

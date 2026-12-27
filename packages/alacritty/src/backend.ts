@@ -176,10 +176,8 @@ export function createAlacrittyBackend(
 
   function init(options: TerminalOptions): void {
     const native = loadAlacrittyNative()
-    if (!native.HONORS_AS_SHIPPED) refuseAsShipped("alacritty", { asShipped: options.asShipped ?? asShipped })
-    asShipped = options.asShipped ?? asShipped
-    if (asShipped) capabilities.extensions.delete("mouse-encoding")
-    else capabilities.extensions.add("mouse-encoding")
+    const nextAsShipped = options.asShipped ?? asShipped
+    if (!native.HONORS_AS_SHIPPED) refuseAsShipped("alacritty", { asShipped: nextAsShipped })
     const geometry = declaredPixelGeometry("alacritty", options)
     if (term) {
       term.destroy()
@@ -191,8 +189,11 @@ export function createAlacrittyBackend(
       options.scrollbackLimit ?? 1000,
       geometry?.cellWidth,
       geometry?.cellHeight,
-      asShipped,
+      nextAsShipped,
     )
+    asShipped = nextAsShipped
+    if (asShipped) capabilities.extensions.delete("mouse-encoding")
+    else capabilities.extensions.add("mouse-encoding")
   }
 
   function destroy(): void {
@@ -311,6 +312,7 @@ export function createAlacrittyBackend(
    * bytes that arrived, never resolved by an invented precedence.
    */
   function encodeMouse(event: MouseEvent): Uint8Array | null {
+    if (asShipped) throw new Error("alacritty as shipped encodes no mouse report")
     const t = ensureTerm()
     t.feed(Buffer.from(MOUSE_MODES.map((mode) => `\u001b[?${mode}$p`).join(""), "latin1"))
     const response = t.readResponse()
