@@ -221,6 +221,7 @@ export function createXtermBackend(
   // The cell size the caller declared for this headless engine: xterm.js has no renderer to know one, so CSI 14 t and
   // 16 t are answered from it (#45555), and stay unanswered when the caller declared none.
   let pixelGeometry: { cellWidth: number; cellHeight: number } | undefined
+  let asShipped = false
 
   function instancePaletteToRgb(index: number): Color {
     return palette[index] ?? paletteToRgb(index)
@@ -250,7 +251,7 @@ export function createXtermBackend(
 
   /** Send a report the parser raised but only its host can answer, over the same onResponse channel as engine replies. */
   function report(text: string): void {
-    if (backend.onResponse) backend.onResponse(new TextEncoder().encode(text))
+    if (!asShipped && backend.onResponse) backend.onResponse(new TextEncoder().encode(text))
   }
 
   function coreOf(t: XTerminal): XtermInternalCore {
@@ -291,6 +292,10 @@ export function createXtermBackend(
 
   function init(options: TerminalOptions & { winLines?: boolean }): void {
     pixelGeometry = declaredPixelGeometry("xterm.js", options)
+    asShipped = options.asShipped === true
+    if (asShipped && options.winLines === true) {
+      throw new Error("xterm.js backend: winLines switches on what xterm.js ships off; it can't go with asShipped")
+    }
     cwdHandler?.dispose()
     cwdHandler = null
     cwdPropertyHandler?.dispose()
@@ -321,22 +326,26 @@ export function createXtermBackend(
       // headless cannot answer; both options are on so that event fires, and
       // our listener answers it from the caller's declared geometry (#45555).
       // If the library ever stops raising it, no answer of ours can follow.
-      windowOptions: {
-        getWinSizeChars: true,
-        getWinSizePixels: true,
-        getCellSizePixels: true,
-        pushTitle: true,
-        popTitle: true,
-        ...(options.winLines === true ? { setWinLines: true } : {}),
-      },
+      windowOptions: asShipped
+        ? {}
+        : {
+            getWinSizeChars: true,
+            getWinSizePixels: true,
+            getCellSizePixels: true,
+            pushTitle: true,
+            popTitle: true,
+            ...(options.winLines === true ? { setWinLines: true } : {}),
+          },
     })
 
     // Activate Unicode V11 wcwidth so wide emoji (📋📄💡⚠️📁 etc) advance the
     // cursor by 2 cells, matching real modern terminals. Default is V6 which
     // classifies many emoji as narrow — see import comment above for the
     // failure mode that motivated this.
-    term.loadAddon(new Unicode11Addon())
-    term.unicode.activeVersion = "11"
+    if (!asShipped) {
+      term.loadAddon(new Unicode11Addon())
+      term.unicode.activeVersion = "11"
+    }
 
     const parser = term.parser
     notificationHandler = parser.registerOscHandler(9, (payload) => {
@@ -441,6 +450,7 @@ export function createXtermBackend(
       scrollbackLimit: opts.scrollbackLimit,
       pixelGeometry: opts.pixelGeometry,
       winLines: opts.winLines,
+      asShipped: opts.asShipped,
     })
   }
 
@@ -486,7 +496,7 @@ export function createXtermBackend(
     // `waitNoOverflow` 12s timeout; fix belongs here, NOT in silvery's output
     // phase, where the only residue-clearing escape `\x1b[2J` was deliberately
     // removed by the 20297 pane-flicker fix.)
-    if (cols < oldCols) clampActiveBufferWidth(t, cols, oldCols)
+    if (!asShipped && cols < oldCols) clampActiveBufferWidth(t, cols, oldCols)
   }
 
   /**

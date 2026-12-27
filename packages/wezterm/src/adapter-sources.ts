@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/wezterm/src/backend.ts",
-      blobOid: "e228a74cb68ff9d0c287cb45ade9822105882876",
+      blobOid: "344081644995d49769210555c239f13c15c0f121",
     },
     {
       path: "packages/wezterm/native/src/lib.rs",

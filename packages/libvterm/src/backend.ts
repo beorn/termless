@@ -42,6 +42,7 @@ import type {
 import type { Mode } from "@termless/core/io"
 import { isNamedKey } from "../../../src/terminal/key-mapping.ts"
 import { adapterDeclaration } from "./adapter-sources.ts"
+import { refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // oxlint-disable-next-line typescript/no-deprecated -- The registered adapter still implements this lifecycle.
 type LegacyBackend = TerminalBackend
@@ -235,6 +236,7 @@ export function createLibvtermBackend(
   MouseEncodingExtension &
   PasteEncodingExtension &
   OscMetadataExtension {
+  refuseAsShipped("libvterm", opts)
   const configuredLimit = checkedScrollbackLimit(opts?.scrollbackLimit ?? DEFAULT_SCROLLBACK_LIMIT)
   // Private VTerm*: callers cannot send raw paste boundaries into this backend's reply sink.
   let vt: number = 0
@@ -262,6 +264,7 @@ export function createLibvtermBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("libvterm", options)
     const historyLimit = checkedScrollbackLimit(options.scrollbackLimit ?? configuredLimit)
     // Clean up previous instance if re-initializing
     destroy()

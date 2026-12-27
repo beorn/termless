@@ -30,7 +30,7 @@ import type {
 } from "@termless/core"
 import { encodeKeyToAnsi, encodeMouseReport, type MouseEncodingState } from "@termless/core"
 import { vtermEngineIdentity } from "./engine-identity.ts"
-import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // ═══════════════════════════════════════════════════════
 // Backend factory
@@ -112,6 +112,7 @@ export function createVtermBackend(
   AdapterSourcesExtension &
   MouseEncodingExtension &
   PasteEncodingExtension {
+  refuseAsShipped("vterm", opts)
   let screen: Screen | null = null
   let stopOsc777: (() => void) | null = null
   let osc777Payloads: string[] = []
@@ -123,6 +124,7 @@ export function createVtermBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("vterm", options)
     const geometry = declaredPixelGeometry("vterm", options)
     stopOsc777?.()
     stopOsc777 = null

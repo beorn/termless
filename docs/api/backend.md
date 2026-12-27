@@ -93,8 +93,11 @@ interface TerminalOptions {
   cols: number
   rows: number
   scrollbackLimit?: number
+  asShipped?: boolean
 }
 ```
+
+With `asShipped: true` the library runs with the settings it ships and the adapter adds nothing: no switched-on option, no add-on, no reply of its own. Use it to measure what a library does by itself. Today only xterm.js supports it; every other backend throws.
 
 ## TerminalCapabilities
 

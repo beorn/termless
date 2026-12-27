@@ -30,7 +30,7 @@ import type {
   MouseEvent,
   MouseEncodingExtension,
 } from "../../../src/terminal/types.ts"
-import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
 import { adapterDeclaration } from "./adapter-sources.ts"
 
@@ -245,6 +245,7 @@ export function createWeztermBackend(
   MouseEncodingExtension &
   AdapterSourcesExtension &
   Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd" | "getUnhandledSequences"> {
+  refuseAsShipped("wezterm", opts)
   let term: WeztermTerminal | null = null
   let nativeMod: NativeModule | null = native ?? null
   let cols = DEFAULT_COLS
@@ -263,6 +264,7 @@ export function createWeztermBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("wezterm", options)
     const mod = ensureNative()
 
     cols = options.cols

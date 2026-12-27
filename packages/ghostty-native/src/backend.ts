@@ -34,7 +34,7 @@ import type {
   MouseEncodingExtension,
   MouseShapeExtension,
 } from "../../../src/terminal/types.ts"
-import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
 
 // ═══════════════════════════════════════════════════════
@@ -302,6 +302,7 @@ export function createGhosttyNativeBackend(
     Required<OscMetadataExtension>,
     "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences"
   > {
+  refuseAsShipped("ghostty-native", opts)
   let handle: NativeTerminalHandle | null = null
 
   function ensureHandle(): NativeTerminalHandle {
@@ -310,6 +311,7 @@ export function createGhosttyNativeBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("ghostty-native", options)
     const geometry = declaredPixelGeometry("ghostty-native", options)
     const native = loadGhosttyNative()
     const setPixelGeometry = native.setPixelGeometry

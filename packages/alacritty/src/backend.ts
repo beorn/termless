@@ -23,7 +23,7 @@ import type {
   MouseEvent,
   MouseEncodingExtension,
 } from "../../../src/terminal/types.ts"
-import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
 import { encodeKeyToAnsi } from "../../../src/terminal/key-encoding.ts"
 import { encodeMouseReport, type MouseEncodingState } from "../../../src/terminal/mouse-encoding.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
@@ -164,6 +164,7 @@ export function createAlacrittyBackend(
   HyperlinkExtension &
   AdapterSourcesExtension &
   Pick<Required<OscMetadataExtension>, "getUnhandledSequences"> {
+  refuseAsShipped("alacritty", opts)
   let term: NativeAlacrittyTerminal | null = null
 
   function ensureTerm(): NativeAlacrittyTerminal {
@@ -172,6 +173,7 @@ export function createAlacrittyBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("alacritty", options)
     const geometry = declaredPixelGeometry("alacritty", options)
     if (term) {
       term.destroy()

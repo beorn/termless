@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/ghostty/src/backend.ts",
-      blobOid: "46d2a07575c8a35866a4621fd328133a5fad52da",
+      blobOid: "cc8e2a2feb9052b8e96676dd4788838e34ebefb4",
     },
     {
       path: "packages/ghostty/src/load-native.ts",

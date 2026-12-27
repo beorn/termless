@@ -26,6 +26,7 @@ import type {
 import { encodeKeyToAnsi } from "../../../src/terminal/key-encoding.ts"
 import { encodeMouseReport, type MouseEncodingState } from "../../../src/terminal/mouse-encoding.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
+import { refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // ===============================================================
 // Native module loading
@@ -205,6 +206,7 @@ export function createVt100RustBackend(
   AdapterSourcesExtension &
   MouseEncodingExtension &
   Pick<Required<OscMetadataExtension>, "getNotifications" | "getOsc777Payloads" | "getCwd" | "getUnhandledSequences"> {
+  refuseAsShipped("vt100-rust", opts)
   let term: Vt100RustTerminal | null = null
   let nativeMod: NativeModule | null = native ?? null
   let cols = DEFAULT_COLS
@@ -223,6 +225,7 @@ export function createVt100RustBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("vt100-rust", options)
     const mod = ensureNative()
 
     term = new mod.Vt100RustTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)

@@ -67,6 +67,7 @@ import { pushWarning } from "@termless/core/terminal" // the package specifier, 
 import { encodeMouseReport, type MouseEncodingState } from "../../../src/terminal/mouse-encoding.ts"
 import { renderTerminalPng } from "./render.ts"
 import type { RenderOptions } from "./render.ts"
+import { refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // oxlint-disable-next-line typescript/no-deprecated -- The registered adapter still implements this lifecycle.
 type LegacyBackend = TerminalBackend
@@ -312,6 +313,7 @@ export function createGhosttyBackend(
   MouseEncodingExtension &
   KeyEncodingExtension &
   Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd" | "getUnhandledSequences"> {
+  refuseAsShipped("ghostty", opts)
   let term: GhosttyTerminal | null = null
   let keyEncoder: KeyEncoder | null = null
   const ghosttyInstance: Ghostty | null = ghostty ?? sharedGhostty
@@ -387,6 +389,7 @@ export function createGhosttyBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("ghostty", options)
     destroy()
 
     if (!ghosttyInstance) {

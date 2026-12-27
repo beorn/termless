@@ -43,7 +43,7 @@ import type {
   SemanticMark,
   OscMetadataExtension,
 } from "../../../src/terminal/types.ts"
-import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
 import { isNamedKey } from "../../../src/terminal/key-mapping.ts"
 import { adapterDeclaration } from "./adapter-sources.ts"
 import { unhandledFromDiagnostics } from "./diagnostics.ts"
@@ -313,6 +313,7 @@ export function createKittyBackend(
     "getCwd" | "getNotifications" | "getOsc777Payloads" | "getProgress" | "getUnhandledSequences"
   > &
   SemanticMarkExtension {
+  refuseAsShipped("kitty", opts)
   let cols = DEFAULT_COLS
   let rows = DEFAULT_ROWS
   let scrollbackLimit = 1000
@@ -502,6 +503,7 @@ export function createKittyBackend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("kitty", options)
     // The bridge hands Kitty's Screen this cell size; none declared keeps its 0x0 cell.
     const geometry = declaredPixelGeometry("kitty", options)
     cols = options.cols

@@ -21,6 +21,7 @@ import type {
   TerminalCapabilities,
 } from "../../../src/terminal/types.ts"
 import { encodeKeyToAnsi } from "../../../src/terminal/key-encoding.ts"
+import { refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // ═══════════════════════════════════════════════════════
 // Backend factory
@@ -45,6 +46,7 @@ export function createVt100Backend(
   opts?: Partial<TerminalOptions>,
   // oxlint-disable-next-line typescript/no-deprecated -- This registered adapter retains the TerminalBackend lifecycle until unterm phase A4.
 ): TerminalBackend & AdapterSourcesExtension & PasteEncodingExtension & OscMetadataExtension {
+  refuseAsShipped("vt100", opts)
   let screen: Screen | null = null
 
   function ensureScreen(): Screen {
@@ -53,6 +55,7 @@ export function createVt100Backend(
   }
 
   function init(options: TerminalOptions): void {
+    refuseAsShipped("vt100", options)
     screen = createScreen({
       cols: options.cols,
       rows: options.rows,

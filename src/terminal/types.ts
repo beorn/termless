@@ -16,6 +16,17 @@ export interface TerminalOptions {
    * ignores it.
    */
   pixelGeometry?: { cellWidth: number; cellHeight: number }
+  /**
+   * Run the library with the settings it ships: the adapter switches nothing on, loads no add-on and writes no reply or
+   * mouse report of its own. For measuring what a library does by itself. A backend that can't do this refuses it.
+   */
+  asShipped?: boolean
+}
+
+/** Refuses `asShipped` for a backend that can't honor it, so nobody measures the adapter by mistake. */
+export function refuseAsShipped(backend: string, options: Partial<TerminalOptions> | undefined): void {
+  if (options?.asShipped !== true) return
+  throw new Error(`${backend} backend: asShipped is not supported; this adapter can't yet leave out what it adds`)
 }
 
 /**

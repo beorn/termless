@@ -1,0 +1,72 @@
+/**
+ * @failure The adapter answered for the library: asked for its text color, @xterm/headless is silent and our adapter
+ *   wrote the answer, so a library was measured by what we add to it.
+ * @level l0
+ * @consumer Terminfo's library results (#48916).
+ * @testonly none
+ */
+import xterm from "@xterm/headless"
+import { expect, test } from "vitest"
+import { createXtermBackend } from "../src/backend.ts"
+
+const size = { cols: 80, rows: 24 }
+const pixelGeometry = { cellWidth: 10, cellHeight: 20 }
+
+type Seen = { replies: string; title: string; column: number; text: string | undefined }
+
+async function original(bytes: string, narrowTo?: number): Promise<Seen> {
+  const terminal = new xterm.Terminal({ ...size, allowProposedApi: true })
+  const seen = { replies: "", title: "" }
+  terminal.onData((data) => (seen.replies += data))
+  terminal.onTitleChange((title) => (seen.title = title))
+  await new Promise<void>((done) => terminal.write(bytes, done))
+  if (narrowTo !== undefined) terminal.resize(narrowTo, size.rows)
+  const { cursorX: column } = terminal.buffer.active
+  const text = terminal.buffer.active.getLine(0)?.translateToString(true)
+  terminal.dispose()
+  return { ...seen, column, text }
+}
+
+function adapter(bytes: string, asShipped: boolean, narrowTo?: number): Seen {
+  const backend = createXtermBackend({ ...size, pixelGeometry, asShipped })
+  let replies = ""
+  backend.onResponse = (data) => (replies += new TextDecoder().decode(data))
+  backend.feed(new TextEncoder().encode(bytes))
+  if (narrowTo !== undefined) backend.resize(narrowTo, size.rows)
+  const seen = {
+    replies,
+    title: backend.getTitle(),
+    column: backend.getCursor().col,
+    text: backend.getText().split("\n")[0],
+  }
+  backend.destroy()
+  return seen
+}
+
+test.each([
+  ["text color", "\x1b]10;?\x07"],
+  ["background color", "\x1b]11;?\x07"],
+  ["cursor color", "\x1b]12;?\x07"],
+  ["palette color", "\x1b]4;1;?\x07"],
+  ["window size in pixels", "\x1b[14t"],
+  ["cell size in pixels", "\x1b[16t"],
+  ["window size in cells", "\x1b[18t"],
+  ["saved title", "\x1b]2;one\x07\x1b[22;0t\x1b]2;two\x07\x1b[23;0t"],
+  ["emoji width", "\u{1F4CB}x"],
+  ["narrower window", `\x1b[?1049h\x1b[41m${"x".repeat(80)}`, 40],
+])("%s: asShipped shows what the original package does, the default what we add", async (_name, bytes, narrowTo?) => {
+  const library = await original(bytes, narrowTo)
+  expect(adapter(bytes, true, narrowTo)).toEqual(library)
+  expect(adapter(bytes, false, narrowTo)).not.toEqual(library)
+})
+
+test("the library's own answers stay", async () => {
+  const bytes = "\x1b[c\x1b[>c\x1b[6n"
+  const library = await original(bytes)
+  expect(library.replies).toBe("\x1b[?1;2c\x1b[>0;276;0c\x1b[1;1R")
+  expect(adapter(bytes, true)).toEqual(library)
+})
+
+test("winLines, which xterm.js ships off, can't go with asShipped", () => {
+  expect(() => createXtermBackend({ ...size, asShipped: true, winLines: true })).toThrow("can't go with asShipped")
+})
