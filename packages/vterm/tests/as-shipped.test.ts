@@ -48,7 +48,7 @@ test("vterm.js keeps the notification and the folder itself; only the OSC 777 no
   const noted = (asShipped: boolean) => {
     const backend = createVtermBackend({ cols: 80, rows: 24, asShipped })
     backend.feed(new TextEncoder().encode("\x1b]9;hello\x07\x1b]777;notify;a;b\x07\x1b]7;file://h/one\x07"))
-    return [backend.getNotifications(), backend.getOsc777Payloads(), backend.getCwd()]
+    return [backend.getNotifications?.(), backend.getOsc777Payloads?.(), backend.getCwd?.()]
   }
   expect(noted(true)).toEqual([["hello"], [], "file://h/one"])
   expect(noted(false)).toEqual([["hello"], ["notify;a;b"], "file://h/one"])

@@ -70,7 +70,7 @@ test("libvterm knows neither notifications nor a folder, so asShipped notes none
     const backend = createLibvtermBackend({ asShipped }, lib)
     createTerminal({ backend, ...size })
     backend.feed(new TextEncoder().encode("\x1b]9;hello\x07\x1b]777;notify;a;b\x07\x1b]7;file://h/one\x07"))
-    return [backend.getNotifications(), backend.getOsc777Payloads(), backend.getCwd()]
+    return [backend.getNotifications?.(), backend.getOsc777Payloads?.(), backend.getCwd?.()]
   }
   expect(noted(true)).toEqual([[], [], null])
   expect(noted(false)).toEqual([["hello"], ["notify;a;b"], "file://h/one"])
