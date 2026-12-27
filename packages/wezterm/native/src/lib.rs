@@ -66,9 +66,20 @@ impl Write for SharedWriter {
 // Minimal config for headless use
 // ═══════════════════════════════════════════════════════
 
+/// Overrides only what the trait demands: every other setting is the engine's own default.
+#[derive(Debug)]
+struct Shipped;
+
+impl TerminalConfiguration for Shipped {
+    fn color_palette(&self) -> ColorPalette {
+        ColorPalette::default()
+    }
+}
+
 #[derive(Debug)]
 struct HeadlessConfig {
     scrollback: usize,
+    as_shipped: bool,
 }
 
 impl TerminalConfiguration for HeadlessConfig {
@@ -77,11 +88,11 @@ impl TerminalConfiguration for HeadlessConfig {
     }
 
     fn enable_kitty_keyboard(&self) -> bool {
-        true
+        !self.as_shipped || Shipped.enable_kitty_keyboard()
     }
 
     fn enable_kitty_graphics(&self) -> bool {
-        true
+        !self.as_shipped || Shipped.enable_kitty_graphics()
     }
 
     fn color_palette(&self) -> ColorPalette {
@@ -360,7 +371,7 @@ fn install_unhandled_logger() {
 /// True when a throwaway engine's unhandled OSC 1234567 reaches the collector through the engine's own log record.
 fn canary_collects() -> bool {
     const CANARY_CODE: &str = "1234567";
-    let config = Arc::new(HeadlessConfig { scrollback: 0 });
+    let config = Arc::new(HeadlessConfig { scrollback: 0, as_shipped: false });
     let mut term = Terminal::new(
         terminal_size(1, 1, 0, 0),
         config,
@@ -397,6 +408,9 @@ fn terminal_size(cols: usize, rows: usize, cell_width: usize, cell_height: usize
 }
 
 #[napi]
+pub const HONORS_AS_SHIPPED: bool = true;
+
+#[napi]
 impl WeztermTerminal {
     #[napi(constructor)]
     pub fn new(
@@ -405,6 +419,7 @@ impl WeztermTerminal {
         scrollback_limit: Option<u32>,
         cell_width: Option<u32>,
         cell_height: Option<u32>,
+        as_shipped: Option<bool>,
     ) -> Self {
         install_unhandled_logger();
         let scrollback = scrollback_limit.unwrap_or(1000) as usize;
@@ -413,7 +428,8 @@ impl WeztermTerminal {
         let cell_width = cell_width.unwrap_or(0) as usize;
         let cell_height = cell_height.unwrap_or(0) as usize;
 
-        let config = Arc::new(HeadlessConfig { scrollback });
+        let as_shipped = as_shipped == Some(true);
+        let config = Arc::new(HeadlessConfig { scrollback, as_shipped });
         let writer = SharedWriter::new();
         let mut term = Terminal::new(
             terminal_size(cols, rows, cell_width, cell_height),

@@ -83,12 +83,14 @@ interface NativeAlacrittyTerminal {
 }
 
 interface NativeModule {
+  readonly HONORS_AS_SHIPPED?: boolean
   AlacrittyTerminal: new (
     cols: number,
     rows: number,
     scrollbackLimit?: number,
     cellWidth?: number,
     cellHeight?: number,
+    asShipped?: boolean,
   ) => NativeAlacrittyTerminal
 }
 
@@ -164,7 +166,7 @@ export function createAlacrittyBackend(
   HyperlinkExtension &
   AdapterSourcesExtension &
   Pick<Required<OscMetadataExtension>, "getUnhandledSequences"> {
-  refuseAsShipped("alacritty", opts)
+  let asShipped = opts?.asShipped ?? false
   let term: NativeAlacrittyTerminal | null = null
 
   function ensureTerm(): NativeAlacrittyTerminal {
@@ -173,29 +175,24 @@ export function createAlacrittyBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("alacritty", options)
+    const native = loadAlacrittyNative()
+    if (!native.HONORS_AS_SHIPPED) refuseAsShipped("alacritty", { asShipped: options.asShipped ?? asShipped })
+    asShipped = options.asShipped ?? asShipped
+    if (asShipped) capabilities.extensions.delete("mouse-encoding")
+    else capabilities.extensions.add("mouse-encoding")
     const geometry = declaredPixelGeometry("alacritty", options)
     if (term) {
       term.destroy()
     }
 
-    const native = loadAlacrittyNative()
     term = new native.AlacrittyTerminal(
       options.cols,
       options.rows,
       options.scrollbackLimit ?? 1000,
       geometry?.cellWidth,
       geometry?.cellHeight,
+      asShipped,
     )
-  }
-
-  if (opts) {
-    init({
-      cols: opts.cols ?? DEFAULT_COLS,
-      rows: opts.rows ?? DEFAULT_ROWS,
-      scrollbackLimit: opts.scrollbackLimit,
-      pixelGeometry: opts.pixelGeometry,
-    })
   }
 
   function destroy(): void {
@@ -381,6 +378,15 @@ export function createAlacrittyBackend(
     encodeKey: encodeKeyToAnsi,
     encodeMouse,
     capabilities,
+  }
+
+  if (opts) {
+    init({
+      cols: opts.cols ?? DEFAULT_COLS,
+      rows: opts.rows ?? DEFAULT_ROWS,
+      scrollbackLimit: opts.scrollbackLimit,
+      pixelGeometry: opts.pixelGeometry,
+    })
   }
 
   return backend

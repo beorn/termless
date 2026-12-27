@@ -96,6 +96,21 @@ describeNative("alacritty unhandled-sequence report (#45555)", () => {
 })
 
 describeNative("alacritty accepted clipboard callbacks", () => {
+  test("asShipped: no Kitty keyboard, no clipboard reading, no mouse encoder of ours (#48916)", () => {
+    const seen = [true, false].map((asShipped) => {
+      const backend = createAlacrittyBackend({ asShipped })
+      backend.init({ cols: 80, rows: 24 })
+      let replies = ""
+      backend.onResponse = (data) => (replies += new TextDecoder().decode(data))
+      feedText(backend, "\x1b[?u")
+      return [replies, backend.getClipboardState?.()?.control?.[0], backend.capabilities.extensions.has("mouse-encoding")]
+    })
+    expect(seen).toEqual([
+      ["", "osc52=OnlyCopy", false],
+      ["\x1b[?0u", "osc52=CopyPaste", true],
+    ])
+  })
+
   test("records accepted writes and answers reads in stream order with the engine formatter", () => {
     const backend = createBackend()
     const control = { selector: "c", text: "clipboard-control", payload: "Y2xpcGJvYXJkLWNvbnRyb2w=" }

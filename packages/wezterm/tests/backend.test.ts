@@ -80,6 +80,18 @@ describe.skipIf(nativeBuildError !== null)(
   () => {
     let backend: ReturnType<typeof createWeztermBackend>
 
+    test("asShipped: neither Kitty keyboard nor Kitty graphics (#48916)", () => {
+      const replies = [true, false].map((asShipped) => {
+        const own = createWeztermBackend({ asShipped })
+        own.init({ cols: 80, rows: 24 })
+        let text = ""
+        own.onResponse = (data) => (text += new TextDecoder().decode(data))
+        own.feed(encode("\x1b[?u\x1b_Gi=1,a=q,s=1,v=1,f=24;AAAA\x1b\\"))
+        return text
+      })
+      expect(replies).toEqual(["", "\x1b[?0u\x1b_Gi=1;OK\x1b\\"])
+    })
+
     test("carries the OSC codes the engine's parser leaves unhandled, and none for a handled OSC (#45555)", () => {
       const read = () => backend.getUnhandledSequences?.() ?? []
       backend.feed(encode("\x1b]2;handled title\x07"))

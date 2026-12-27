@@ -118,12 +118,14 @@ interface WeztermTerminal {
 }
 
 interface NativeModule {
+  readonly HONORS_AS_SHIPPED?: boolean
   WeztermTerminal: new (
     cols: number,
     rows: number,
     scrollbackLimit?: number,
     cellWidth?: number,
     cellHeight?: number,
+    asShipped?: boolean,
   ) => WeztermTerminal
 }
 
@@ -245,7 +247,7 @@ export function createWeztermBackend(
   MouseEncodingExtension &
   AdapterSourcesExtension &
   Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd" | "getUnhandledSequences"> {
-  refuseAsShipped("wezterm", opts)
+  let asShipped = opts?.asShipped ?? false
   let term: WeztermTerminal | null = null
   let nativeMod: NativeModule | null = native ?? null
   let cols = DEFAULT_COLS
@@ -264,8 +266,9 @@ export function createWeztermBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("wezterm", options)
     const mod = ensureNative()
+    if (!mod.HONORS_AS_SHIPPED) refuseAsShipped("wezterm", { asShipped: options.asShipped ?? asShipped })
+    asShipped = options.asShipped ?? asShipped
 
     cols = options.cols
     rows = options.rows
@@ -277,6 +280,7 @@ export function createWeztermBackend(
       options.scrollbackLimit ?? 1000,
       geometry?.cellWidth,
       geometry?.cellHeight,
+      asShipped,
     )
   }
 

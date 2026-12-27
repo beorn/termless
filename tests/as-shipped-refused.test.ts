@@ -6,7 +6,6 @@
  * @testonly none
  */
 import { expect, test } from "vitest"
-import { createAlacrittyBackend } from "../packages/alacritty/src/backend.ts"
 import { createGhosttyNativeBackend } from "../packages/ghostty-native/src/backend.ts"
 import { createGhosttyBackend } from "../packages/ghostty/src/backend.ts"
 import { createKittyBackend } from "../packages/kitty/src/backend.ts"
@@ -17,12 +16,11 @@ import { createWeztermBackend } from "../packages/wezterm/src/backend.ts"
 const asShipped = { cols: 80, rows: 24, asShipped: true }
 
 test.each([
-  ["alacritty", createAlacrittyBackend],
   ["ghostty-native", createGhosttyNativeBackend],
   ["ghostty", createGhosttyBackend],
   ["kitty", createKittyBackend],
   ["vt100-rust", createVt100RustBackend],
-  ["wezterm", createWeztermBackend],
+  ["wezterm", (options?: typeof asShipped) => createWeztermBackend(options, {} as never)], // an older native build
 ])("%s refuses asShipped, given at the start or at init", (name, create) => {
   const refusal = `${name} backend: asShipped is not supported`
   expect(() => create(asShipped)).toThrow(refusal)

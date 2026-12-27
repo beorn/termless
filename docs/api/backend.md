@@ -97,7 +97,7 @@ interface TerminalOptions {
 }
 ```
 
-With `asShipped: true` the library runs with the settings it ships and the adapter adds nothing: no switched-on option, no add-on, no reply and no record of its own. Use it to measure what a library does by itself. xterm.js, libvterm, vterm.js, vt100.js and vt220.js support it; every other backend throws.
+With `asShipped: true` the library runs with the settings it ships and the adapter adds nothing: no switched-on option, no add-on, no reply and no record of its own. Use it to measure what a library does by itself. xterm.js, libvterm, vterm.js, vt100.js, vt220.js, Alacritty and WezTerm support it; every other backend throws.
 
 ## TerminalCapabilities
 

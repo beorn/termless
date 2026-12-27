@@ -480,6 +480,9 @@ pub struct AlacrittyTerminal {
 }
 
 #[napi]
+pub const HONORS_AS_SHIPPED: bool = true;
+
+#[napi]
 impl AlacrittyTerminal {
     #[napi(constructor)]
     pub fn new(
@@ -488,6 +491,7 @@ impl AlacrittyTerminal {
         scrollback_limit: Option<u32>,
         cell_width: Option<u32>,
         cell_height: Option<u32>,
+        as_shipped: Option<bool>,
     ) -> Result<Self> {
         install_unhandled_logger();
         let window = declared_window(cols, rows, cell_width, cell_height)?;
@@ -497,9 +501,11 @@ impl AlacrittyTerminal {
         }
         let mut config = Config::default();
         config.scrolling_history = scrollback_limit.unwrap_or(1000) as usize;
-        let osc52 = Osc52::CopyPaste;
-        config.osc52 = osc52;
-        config.kitty_keyboard = true;
+        if as_shipped != Some(true) {
+            config.osc52 = Osc52::CopyPaste;
+            config.kitty_keyboard = true;
+        }
+        let osc52 = config.osc52;
 
         let size = TermSize {
             cols: cols as usize,
