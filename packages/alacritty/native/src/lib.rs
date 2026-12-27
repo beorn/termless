@@ -32,6 +32,38 @@ type ClipboardRequest = (
     Arc<dyn Fn(&str) -> String + Sync + Send + 'static>,
 );
 
+/// Every query repeats the whole clipboard, so a few bytes of output could ask for any amount of reply. One feed is
+/// answered up to this many bytes; a query beyond it gets no reply and is reported as an unhandled OSC 52.
+const REPLY_LIMIT: usize = 8 << 20;
+
+/// Every accepted clipboard write in order, and the place of the newest one for each selection.
+#[derive(Default)]
+struct ClipboardWrites {
+    all: Vec<(ClipboardType, String)>,
+    clipboard: Option<usize>,
+    selection: Option<usize>,
+}
+
+impl ClipboardWrites {
+    fn store(&mut self, selection: ClipboardType, text: String) {
+        let place = Some(self.all.len());
+        match selection {
+            ClipboardType::Clipboard => self.clipboard = place,
+            ClipboardType::Selection => self.selection = place,
+        }
+        self.all.push((selection, text));
+    }
+
+    /// The isolated clipboard starts empty; no OS clipboard is consulted.
+    fn current(&self, selection: ClipboardType) -> &str {
+        let place = match selection {
+            ClipboardType::Clipboard => self.clipboard,
+            ClipboardType::Selection => self.selection,
+        };
+        place.map_or("", |place| self.all[place].1.as_str())
+    }
+}
+
 /// Captures terminal events (title changes, bell, PTY responses) for JS consumption.
 #[derive(Clone)]
 struct EventProxy {
@@ -39,7 +71,7 @@ struct EventProxy {
     bell_count: Arc<Mutex<u32>>,
     response_buf: Arc<Mutex<Vec<u8>>>,
     color_requests: Arc<Mutex<Vec<ColorRequest>>>,
-    clipboard_writes: Arc<Mutex<Vec<(ClipboardType, String)>>>,
+    clipboard_writes: Arc<Mutex<ClipboardWrites>>,
     clipboard_requests: Arc<Mutex<Vec<ClipboardRequest>>>,
     /// The text area at the declared cell size, or None when the caller declared none.
     window: Arc<Mutex<Option<WindowSize>>>,
@@ -52,7 +84,7 @@ impl EventProxy {
             bell_count: Arc::new(Mutex::new(0)),
             response_buf: Arc::new(Mutex::new(Vec::new())),
             color_requests: Arc::new(Mutex::new(Vec::new())),
-            clipboard_writes: Arc::new(Mutex::new(Vec::new())),
+            clipboard_writes: Arc::new(Mutex::new(ClipboardWrites::default())),
             clipboard_requests: Arc::new(Mutex::new(Vec::new())),
             window: Arc::new(Mutex::new(None)),
         }
@@ -81,7 +113,7 @@ impl EventListener for EventProxy {
                 self.clipboard_writes
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .push((selection, text));
+                    .store(selection, text);
             }
             Event::ClipboardLoad(selection, formatter) => {
                 self.clipboard_requests
@@ -526,14 +558,19 @@ impl AlacrittyTerminal {
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner);
                     for (selection, formatter) in requests.drain(..) {
-                        // The isolated clipboard starts empty; no OS clipboard is consulted.
-                        let text = writes
-                            .iter()
-                            .rev()
-                            .find(|(stored, _)| *stored == selection)
-                            .map(|(_, text)| text.as_str())
-                            .unwrap_or("");
-                        buf.extend_from_slice(formatter(text).as_bytes());
+                        let text = writes.current(selection);
+                        if buf.len() + text.len() / 3 * 4 <= REPLY_LIMIT {
+                            buf.extend_from_slice(formatter(text).as_bytes());
+                        } else {
+                            CAPTURE.with(|slot| {
+                                if let Some(entries) = slot.borrow_mut().as_mut() {
+                                    entries.push(JsUnhandledSequence {
+                                        kind: "osc".to_string(),
+                                        code: "52".to_string(),
+                                    });
+                                }
+                            });
+                        }
                     }
                 }
             }
@@ -878,6 +915,7 @@ impl AlacrittyTerminal {
             ))
         })?;
         Ok(writes
+            .all
             .iter()
             .map(|(selection, text)| JsClipboardWrite {
                 selector: match selection {

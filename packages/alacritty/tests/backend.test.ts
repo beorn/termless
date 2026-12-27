@@ -139,6 +139,30 @@ describeNative("alacritty accepted clipboard callbacks", () => {
     }
   })
 
+  test("answers clipboard queries up to a limit, each reply whole, and reports the rest", () => {
+    const backend = createBackend()
+    try {
+      const set = `\x1b]52;c;${Buffer.alloc(50_000, 65).toString("base64")}\x07`
+      let bytes = 0
+      backend.onResponse = (data) => void (bytes += data.length)
+      feedText(backend, set)
+      feedText(backend, "\x1b]52;c;?\x07".repeat(100))
+      expect(bytes).toBe(100 * set.length)
+      expect(backend.getUnhandledSequences?.()).toEqual([])
+      bytes = 0
+      feedText(backend, "\x1b]52;c;?\x07".repeat(400))
+      expect(bytes % set.length).toBe(0)
+      expect(bytes).toBeGreaterThan(8_000_000)
+      expect(bytes).toBeLessThanOrEqual(8 * 1024 * 1024)
+      expect(backend.getUnhandledSequences?.()).toEqual([{ kind: "osc", code: "52" }])
+      bytes = 0
+      feedText(backend, "\x1b]52;c;?\x07")
+      expect(bytes).toBe(set.length)
+    } finally {
+      backend.destroy()
+    }
+  })
+
   test("isolates callback snapshots and clears history only when the instance is replaced", () => {
     const backend = createBackend()
     const independent = createBackend()

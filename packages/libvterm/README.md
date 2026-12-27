@@ -36,6 +36,8 @@ UTF-8 constructor; it does not expose libvterm's legacy byte-mode default.
 
 OSC 52 clipboard selection `c` uses memory owned by each backend instance.
 The engine's selection callbacks decode writes and format query responses.
+The replies to one `feed` stop at 8 MiB: a clipboard query beyond that gets no
+reply and appears in `getUnhandledSequences()` as OSC 52.
 
 The `osc-metadata` extension exposes a copy of completed OSC 9 payloads through
 `getNotifications()`, in parser order, including empty payloads and `4;…` forms.

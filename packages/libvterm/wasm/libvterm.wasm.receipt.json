@@ -1,20 +1,20 @@
 {
-  "sha256": "2e3e145f19207155f07092c79ef661563a98c8415849b33f0c6a60e793b0e51a",
+  "sha256": "434f2223992338ebf0b51764e0dc4ae6c0bb37b7b40f91737b5b792113bcaa73",
   "jsSha256": "214f7d3ed26695a432b101ada9fc656e43dbf7d19755965d359059c7d2356683",
   "engineVersion": "0.3.3",
   "sourceCommit": "9d6d2112335080312ef8c36667fa717ded4f7daf",
-  "buildHash": "0770bc925f268e4f15134f2ab1f5c08402080be3439502111819f27907833d5a",
+  "buildHash": "0dc35d40e1e57007dec184a8f600a115c1ad65f447a028a8a29c6df5367d51e6",
   "toolchain": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.9-git",
-  "wrapperBaseCommit": "5623beeb7586173f8be83066c17b0aba2f410dc5",
-  "wrapperTreeOid": "7296a466e0639fd2fb285276fc2095d6d071ed20",
+  "wrapperBaseCommit": "eda8c2c1cb4622e28bb2ff54e1b99df0ac8f0a7e",
+  "wrapperTreeOid": "ebd1f416517ba06c4e320991d79acd77fd8c6518",
   "upstreamTag": "v0.3.3",
   "buildInputs": {
     "runtimeTarget": "node",
     "sourceCommit": "9d6d2112335080312ef8c36667fa717ded4f7daf",
-    "wrapperBaseCommit": "5623beeb7586173f8be83066c17b0aba2f410dc5",
-    "wrapperTreeOid": "7296a466e0639fd2fb285276fc2095d6d071ed20",
+    "wrapperBaseCommit": "eda8c2c1cb4622e28bb2ff54e1b99df0ac8f0a7e",
+    "wrapperTreeOid": "ebd1f416517ba06c4e320991d79acd77fd8c6518",
     "buildScriptSha256": "2e649c9323952433d35eb6d04f72c23ef3db9b2198070bda312310babc455e3d",
-    "flatApiSha256": "e71103a275f0c42ae3fc3edd8b2a27f67b3fccac00262d5b40ab279a5ae04395",
+    "flatApiSha256": "b3b9f7fc93b6e540e09232ee2c5c925be8c0bddca5bb3f29f701e79bf6e5f0b1",
     "dtsSha256": "54e0b056b2c9c2c92e5346095fb71cedbc4b08224761ac60fafaf15ad44d41fc",
     "generatedIncludes": [
       [

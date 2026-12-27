@@ -38,6 +38,7 @@ typedef struct {
   char *bytes;
   size_t len;
   size_t cap;
+  size_t read; // Bytes already handed out; both fall back to 0 once everything is read.
   int failed;
 } TermlessOutputSink;
 
@@ -94,9 +95,20 @@ static int selection_set(VTermSelectionMask mask, VTermStringFragment frag, void
   return 1;
 }
 
+// Every query repeats the whole clipboard, so a few bytes of output could ask for any amount of reply. One feed is
+// answered up to this many bytes; a query beyond it gets no reply and is reported as an unhandled OSC 52.
+#define TERMLESS_REPLY_LIMIT ((size_t)8 << 20)
+
 static int selection_query(VTermSelectionMask mask, void *user) {
   TermlessSelectionHost *host = user;
   if (!(mask & VTERM_SELECTION_CLIPBOARD) || host->output.failed) return 0;
+  size_t encoded = host->clipboard.len / 3 * 4;
+  if (encoded > TERMLESS_REPLY_LIMIT || host->output.len > TERMLESS_REPLY_LIMIT - encoded) {
+    const VTermStateFallbacks *fallbacks = host->state->fallbacks;
+    if (fallbacks && fallbacks->osc)
+      fallbacks->osc(52, (VTermStringFragment){ .str = "c;?", .len = 3, .initial = 1, .final = 1 }, host->state->fbdata);
+    return 0;
+  }
   vterm_state_send_selection(host->state, VTERM_SELECTION_CLIPBOARD, (VTermStringFragment){
     .str = host->clipboard.bytes,
     .len = host->clipboard.len,
@@ -140,10 +152,11 @@ void termless_vterm_output_capture_end(VTerm *vt, TermlessOutputSink *reply,
 // Returns -1 once an allocation failure has lost a reply; it never recovers.
 int termless_vterm_output_read(TermlessOutputSink *sink, char *buf, int len) {
   if (sink->failed) return -1;
-  size_t n = sink->len < (size_t)len ? sink->len : (size_t)len;
-  memcpy(buf, sink->bytes, n);
-  memmove(sink->bytes, sink->bytes + n, sink->len - n);
-  sink->len -= n;
+  size_t left = sink->len - sink->read;
+  size_t n = left < (size_t)len ? left : (size_t)len;
+  if (n) memcpy(buf, sink->bytes + sink->read, n);
+  sink->read += n;
+  if (sink->read == sink->len) sink->read = sink->len = 0;
   return (int)n;
 }
 

@@ -420,3 +420,58 @@ test("paste cleanup restores response and OSC52 owners and preserves native fail
     }
   }
 })
+
+test("clipboard queries are answered up to a limit, each reply whole, and the rest are reported", () => {
+  const backend = createLibvtermBackend(undefined, module)
+  backend.init({ cols: 80, rows: 24 })
+  try {
+    const set = `\x1b]52;c;${Buffer.alloc(50_000, 65).toString("base64")}\x07`
+    const reply = set.length - "\x07".length + "\x1b\\".length
+    let bytes = 0
+    backend.onResponse = (data) => void (bytes += data.length)
+    backend.feed(encoder.encode(set))
+    backend.feed(encoder.encode(query.repeat(100)))
+    expect(bytes).toBe(100 * reply)
+    expect(backend.getUnhandledSequences?.()).toEqual([])
+    bytes = 0
+    backend.feed(encoder.encode(query.repeat(400)))
+    expect(bytes % reply).toBe(0)
+    expect(bytes).toBeGreaterThan(8_000_000)
+    expect(bytes).toBeLessThanOrEqual(8 * 1024 * 1024)
+    expect(backend.getUnhandledSequences?.()).toContainEqual({ kind: "osc", code: "52" })
+    bytes = 0
+    backend.feed(encoder.encode(query))
+    expect(bytes).toBe(reply)
+  } finally {
+    backend.destroy()
+  }
+})
+
+test("one reply of 4 MB is read as fast as eight of 500 KB", () => {
+  const read = (size: number) => {
+    const vt = module.vterm_new(24, 80)
+    const sink = module.termless_vterm_output_attach(vt)
+    const piece = module._malloc(1024)
+    try {
+      feedNative(module, vt, `\x1b]52;c;${Buffer.alloc(size, 65).toString("base64")}\x07`)
+      const log = module.termless_vterm_selection_writes(sink)
+      const from = performance.now()
+      let total = 0
+      for (let n = 1; n > 0; total += n) n = module.termless_vterm_output_read(log, piece, 1024)
+      expect(total).toBe(size + 8)
+      return performance.now() - from
+    } finally {
+      module._free(piece)
+      module.termless_vterm_output_detach(vt, sink)
+      module.vterm_free(vt)
+    }
+  }
+  const longAgainstShort = () => {
+    let short = 0
+    for (let i = 0; i < 8; i++) short += read(500_000)
+    return read(4_000_000) / short
+  }
+  let least = Infinity
+  for (let i = 0; i < 10 && least >= 4; i++) least = Math.min(least, longAgainstShort())
+  expect(least).toBeLessThan(4)
+})
