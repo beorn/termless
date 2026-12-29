@@ -7,6 +7,7 @@
 import { expect, test } from "vitest"
 import { createVtermScreen } from "vterm.js"
 import { createTerminal } from "../../../src/terminal/terminal.ts"
+import { createPeekabooBackend } from "../../peekaboo/src/backend.ts"
 import { createVtermBackend } from "../src/backend.ts"
 
 const trimmed = (text: string) => text.replace(/ +$/gm, "")
@@ -30,6 +31,32 @@ test.each([
     text: trimmed(original.getText()),
   })
   expect(backend.capabilities.extensions.has("mouse-encoding")).toBe(false)
+})
+
+test("Peekaboo asShipped forwards vterm.js replies until explicitly switched off (#48916)", () => {
+  const size = { cols: 40, rows: 5 }
+  const data = new TextEncoder().encode("hello\x1b[c\x1b[6n\x1b]10;?\x07")
+  let original = ""
+  createVtermScreen({ ...size, onResponse: (reply) => (original += reply) }).process(data)
+  expect(original).toContain("\x1b[1;6R")
+
+  const backend = createPeekabooBackend({ visual: false, asShipped: true })
+  function replies(asShipped?: boolean): string {
+    backend.init({ ...size, asShipped })
+    let received = ""
+    backend.onResponse = (reply) => (received += new TextDecoder().decode(reply))
+    backend.feed(data)
+    return received
+  }
+  try {
+    expect(replies()).toBe(original)
+    expect(replies(false)).toBe("")
+    expect(replies()).toBe("")
+    expect(replies(true)).toBe(original)
+    expect(replies()).toBe(original)
+  } finally {
+    backend.destroy()
+  }
 })
 
 test("our mouse encoder is gone with asShipped and back without it", () => {
