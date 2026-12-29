@@ -91,12 +91,14 @@ interface Vt100RustTerminal {
 
 /**
  * Adapter-private mouse state getters on the native class. Deliberately NOT members of the exported
- * Vt100RustTerminal type: only encodeMouse reads them. Values are DEC private mode numbers, 0 = none/default.
+ * Vt100RustTerminal type. Values are DEC private mode numbers, 0 = none/default.
  */
 interface Vt100RustMouseState {
   getMouseProtocolMode?(): number
   getMouseProtocolEncoding?(): number
 }
+
+type MouseEncodingMode = "sgrMouse" | "utf8Mouse"
 
 const MOUSE_TRACKINGS: readonly MouseEncodingState["tracking"][] = [0, 9, 1000, 1002, 1003]
 const MOUSE_ENCODINGS: ReadonlyMap<number, MouseEncodingState["encoding"]> = new Map([
@@ -201,8 +203,7 @@ const DEFAULT_ROWS = 24
 export function createVt100RustBackend(
   opts?: Partial<TerminalOptions>,
   native?: NativeModule,
-): TerminalBackend &
-  AdapterSourcesExtension &
+): TerminalBackend & { getMode(mode: MouseEncodingMode): boolean | null } & AdapterSourcesExtension &
   MouseEncodingExtension &
   Pick<Required<OscMetadataExtension>, "getNotifications" | "getOsc777Payloads" | "getCwd" | "getUnhandledSequences"> {
   let asShipped = opts?.asShipped ?? false
@@ -219,7 +220,7 @@ export function createVt100RustBackend(
     return nativeMod
   }
 
-  function ensureTerm(): Vt100RustTerminal {
+  function ensureTerm(): Vt100RustTerminal & Vt100RustMouseState {
     if (!term) throw new Error("vt100-rust backend not initialized -- call init() first")
     return term
   }
@@ -315,8 +316,14 @@ export function createVt100RustBackend(
     }
   }
 
-  function getMode(mode: TerminalMode): boolean | null {
-    return ensureTerm().getMode(mode)
+  function getMode(mode: TerminalMode | MouseEncodingMode): boolean | null {
+    const t = ensureTerm()
+    if (mode !== "sgrMouse" && mode !== "utf8Mouse") return t.getMode(mode)
+    const code = t.getMouseProtocolEncoding?.()
+    if (code === undefined) return null
+    const encoding = MOUSE_ENCODINGS.get(code)
+    if (encoding === undefined) throw new Error(`mouse encoding unavailable: native mouse encoding ${code}`)
+    return encoding === (mode === "sgrMouse" ? "sgr" : "utf8")
   }
 
   function getTitle(): string {
@@ -390,7 +397,7 @@ export function createVt100RustBackend(
    * It cannot store 1015/1016; those leave the previous encoding, which is reported as stored, never relabelled.
    */
   function encodeMouse(event: MouseEvent): Uint8Array | null {
-    const t = ensureTerm() as Vt100RustTerminal & Vt100RustMouseState
+    const t = ensureTerm()
     if (asShipped) throw new Error("vt100-rust as shipped encodes no mouse report")
     if (typeof t.getMouseProtocolMode !== "function" || typeof t.getMouseProtocolEncoding !== "function") {
       throw new Error("mouse encoding unavailable: native addon has no mouse protocol getters")
@@ -405,13 +412,7 @@ export function createVt100RustBackend(
     return encodeMouseReport(event, { tracking, encoding })
   }
 
-  const backend: TerminalBackend &
-    AdapterSourcesExtension &
-    MouseEncodingExtension &
-    Pick<
-      Required<OscMetadataExtension>,
-      "getNotifications" | "getOsc777Payloads" | "getCwd" | "getUnhandledSequences"
-    > = {
+  const backend: ReturnType<typeof createVt100RustBackend> = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "vt100-rust",
     init,

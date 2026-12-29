@@ -807,6 +807,26 @@ describe.skipIf(nativeBuildError !== null)(
       }
     })
 
+    test.each([true, false])("reads the stored mouse encoding without sending a report (asShipped=%s)", (asShipped) => {
+      const backend = createVt100RustBackend({ cols: 80, rows: 24, asShipped })
+      const read = (input: string) => {
+        backend.feed(Buffer.from(`\x1b[?${input}`))
+        return [backend.getMode("sgrMouse"), backend.getMode("utf8Mouse")]
+      }
+      try {
+        expect(read("1006h")).toEqual([true, false])
+        expect(read("9999h")).toEqual([true, false])
+        expect(read("1006l")).toEqual([false, false])
+        expect(read("1005h")).toEqual([false, true])
+        expect(read("9999l")).toEqual([false, true])
+        expect(read("1005l")).toEqual([false, false])
+        expect(read("1006h")).toEqual([true, false])
+        expect(read("1005h")).toEqual([false, true])
+      } finally {
+        backend.destroy()
+      }
+    })
+
     test("the stored encoding is replaced, kept on a noncurrent reset and returns to legacy on its own reset", () => {
       const backend = createVt100RustBackend({ cols: 300, rows: 24 })
       // x=95 reports column 96: SGR "96", UTF-8 U+0080 (two bytes), legacy one raw 0x80 byte.
@@ -838,6 +858,7 @@ describe.skipIf(nativeBuildError !== null)(
       try {
         backend.feed(Buffer.from("\x1b[?1000h"))
         expect(() => encode(backend, event)).toThrow(`mouse encoding unavailable: native mouse state ${named}`)
+        if (getter === "getMouseProtocolEncoding") expect(() => backend.getMode("sgrMouse")).toThrow("encoding 1015")
       } finally {
         backend.destroy()
       }
@@ -853,6 +874,7 @@ describe.skipIf(nativeBuildError !== null)(
       try {
         backend.feed(Buffer.from("\x1b[?1000h"))
         expect(() => encode(backend, event)).toThrow("mouse encoding unavailable:")
+        expect(backend.getMode("utf8Mouse")).toBeNull()
       } finally {
         backend.destroy()
       }
