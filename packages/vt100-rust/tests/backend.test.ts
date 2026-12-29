@@ -35,6 +35,58 @@ try {
 describe.skipIf(nativeBuildError !== null)(
   `Rust vt100 backend attributes${nativeBuildError ? ` (unavailable: ${nativeBuildError})` : ""}`,
   () => {
+    test("asShipped preserves vt100's silence for unhandled OSC and mouse reports (#48916)", () => {
+      const size = { cols: 20, rows: 4 }
+      const native = new (loadVt100RustNative().Vt100RustTerminal)(size.cols, size.rows, 0)
+      const data = Buffer.from(
+        "A\x1b]2;title\x07\x1b]9;hello\x07\x1b]777;notify;x;y\x07\x1b]7;file://h/one\x07\x1b[?1000h\x1b[?1006h\x1b[c\x1b[6n",
+      )
+      native.feed(data)
+      const unhandled = native.getUnhandledSequences().filter(({ kind }) => kind === "osc")
+      expect(unhandled.map(({ code }) => code)).toEqual(["9", "777", "7"])
+      expect(native.readResponse?.()).toBeUndefined()
+      const backend = createVt100RustBackend({ ...size, asShipped: true })
+      const press = { x: 1, y: 1, button: "left", action: "press" } as const
+      const metadata = () => [backend.getNotifications(), backend.getOsc777Payloads(), backend.getCwd()]
+      let replies = ""
+      backend.onResponse = (bytes) => (replies += Buffer.from(bytes).toString())
+      const shipped = () => {
+        backend.feed(data)
+        expect(backend.getText()).toBe(native.getText())
+        expect(backend.getTitle()).toBe(native.getTitle())
+        expect(backend.getMode("mouseTracking")).toBe(native.getMode("mouseTracking"))
+        expect(backend.getUnhandledSequences()).toEqual(native.getUnhandledSequences())
+        expect(replies).toBe("")
+        expect(metadata()).toEqual([[], [], null])
+        backend.feed(Buffer.from("\x1b]633;P;Cwd=/two\x07"))
+        expect(backend.getCwd()).toBeNull()
+        expect(backend.capabilities.extensions.has("mouse-encoding")).toBe(false)
+        expect(() => backend.encodeMouse(press)).toThrow("as shipped")
+      }
+      try {
+        shipped()
+        expect(() => backend.init({ ...size, cols: 0, asShipped: false })).toThrow("vt100 columns")
+        backend.init(size)
+        shipped()
+        backend.init({ ...size, asShipped: false })
+        backend.feed(data)
+        expect(metadata()).toEqual([["hello"], ["notify;x;y"], "file://h/one"])
+        expect(backend.capabilities.extensions.has("mouse-encoding")).toBe(true)
+        expect(backend.encodeMouse(press)).toEqual(new TextEncoder().encode("\x1b[<0;2;2M"))
+        backend.init({ ...size, asShipped: true })
+        shipped()
+        const lines = Buffer.from("\r\n".repeat(size.rows))
+        native.feed(lines)
+        backend.feed(lines)
+        expect(backend.getScrollback().totalRows).toBe(native.getScrollback().totalLines)
+        backend.init({ ...size, asShipped: true, scrollbackLimit: 1 })
+        backend.feed(lines)
+        expect(backend.getScrollback().totalRows).toBe(size.rows + 1)
+      } finally {
+        backend.destroy()
+      }
+    })
+
     test("reports each explicit cursor shape and leaves the default unknown", () => {
       const backend = createVt100RustBackend({ cols: 80, rows: 24 })
       try {

@@ -7,7 +7,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/vt100-rust/src/backend.ts",
-      blobOid: "5427515b25fc6fe4d858d4f905cff763bfe49337",
+      blobOid: "1a2ce472bf5cdc7cc1caaba8337d68ca79bae073",
     },
   ],
 } as const

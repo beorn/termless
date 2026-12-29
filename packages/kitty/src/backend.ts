@@ -313,7 +313,8 @@ export function createKittyBackend(
     "getCwd" | "getNotifications" | "getOsc777Payloads" | "getProgress" | "getUnhandledSequences"
   > &
   SemanticMarkExtension {
-  refuseAsShipped("kitty", opts)
+  const shippedReason = "the bridge grants clipboard reads that Kitty asks a person to approve"
+  refuseAsShipped("kitty", opts, shippedReason)
   let cols = DEFAULT_COLS
   let rows = DEFAULT_ROWS
   let scrollbackLimit = 1000
@@ -503,7 +504,7 @@ export function createKittyBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("kitty", options)
+    refuseAsShipped("kitty", options, shippedReason)
     // The bridge hands Kitty's Screen this cell size; none declared keeps its 0x0 cell.
     const geometry = declaredPixelGeometry("kitty", options)
     cols = options.cols

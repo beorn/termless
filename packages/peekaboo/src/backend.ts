@@ -29,7 +29,6 @@ import { spawnSync } from "node:child_process"
 import { createVtermBackend } from "../../vterm/src/backend.ts"
 import { spawnPty, type PtyHandle } from "../../../src/terminal/pty.ts"
 import { exec, execDetached, readFileAsBuffer } from "./exec.ts"
-import { refuseAsShipped } from "../../../src/terminal/types.ts"
 import type {
   TerminalBackend,
   TerminalOptions,
@@ -48,12 +47,11 @@ import type {
 
 export type TerminalApp = "ghostty" | "iterm2" | "terminal" | "wezterm" | "kitty"
 
-export interface PeekabooOptions {
+export interface PeekabooOptions extends Pick<TerminalOptions, "scrollbackLimit" | "asShipped"> {
   /** Terminal app to use for visual verification. Default: "ghostty" */
   app?: TerminalApp
   /** Whether to launch the terminal app for visual verification. Default: false */
   visual?: boolean
-  scrollbackLimit?: number
 }
 
 export interface PeekabooBackend extends TerminalBackend {
@@ -443,7 +441,7 @@ const DEFAULT_ROWS = 24
  *   const png = await backend.takeScreenshot()  // from real terminal (PTY #1, may differ!)
  */
 export function createPeekabooBackend(opts?: PeekabooOptions): PeekabooBackend {
-  refuseAsShipped("peekaboo", opts)
+  let asShipped = opts?.asShipped ?? false
   const app = opts?.app ?? "ghostty"
   const visual = opts?.visual ?? false
 
@@ -459,8 +457,10 @@ export function createPeekabooBackend(opts?: PeekabooOptions): PeekabooBackend {
   // ── TerminalBackend: Lifecycle ──
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("peekaboo", options)
-    dataBackend.init(options)
+    const nextAsShipped = options.asShipped ?? asShipped
+    dataBackend.init({ ...options, asShipped: nextAsShipped })
+    asShipped = nextAsShipped
+    dataBackend.onResponse = asShipped ? (reply) => backend.onResponse?.(reply) : undefined
     currentCols = options.cols
     currentRows = options.rows
     initialized = true
@@ -609,7 +609,7 @@ export function createPeekabooBackend(opts?: PeekabooOptions): PeekabooBackend {
     extensions: new Set(["screenshot"]),
   }
 
-  return {
+  const backend: PeekabooBackend = {
     name: "peekaboo",
 
     // TerminalBackend: Lifecycle
@@ -655,4 +655,5 @@ export function createPeekabooBackend(opts?: PeekabooOptions): PeekabooBackend {
       return appHandle?.pid ?? null
     },
   }
+  return backend
 }

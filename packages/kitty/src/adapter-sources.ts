@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/kitty/src/backend.ts",
-      blobOid: "c9d4ae885143f2ae57f0b0b6fcaab1f11fbf6552",
+      blobOid: "cb36837c16ae1be1d6ab0d01a8c2cb7afb2760a2",
     },
     {
       path: "packages/kitty/src/diagnostics.ts",

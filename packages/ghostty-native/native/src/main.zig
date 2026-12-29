@@ -79,6 +79,8 @@ const CellGeometry = struct { width: u32, height: u32 };
 /// Retains the adapter's typed observations and queues Ghostty's own replies for JS.
 const ResponseHandler = struct {
     engine: EngineHandler,
+    as_shipped: bool,
+    program_state: ?ghostty.osc.Command.ProgramStatus.State = null,
     title: *[]const u8,
     /// The last progress report the engine emitted; null until the first one.
     progress: *?ProgressReport,
@@ -106,6 +108,19 @@ const ResponseHandler = struct {
         self.pending.appendSlice(allocator, bytes) catch {
             engine.semantic_failure = true;
         };
+    }
+
+    fn deviceAttributes(_: *EngineHandler) ghostty.device_attributes.Attributes {
+        return .{};
+    }
+
+    fn colorScheme(_: *EngineHandler) ?ghostty.device_status.ColorScheme {
+        return .dark;
+    }
+
+    fn programStatus(engine: *EngineHandler, report: ghostty.osc.Command.ProgramStatus.Report) void {
+        const self: *ResponseHandler = @fieldParentPtr("engine", engine);
+        self.program_state = if (report.state == .clear) null else report.state;
     }
 
     fn hostSize(engine: *EngineHandler) ?ghostty.size_report.Size {
@@ -168,6 +183,7 @@ const ResponseHandler = struct {
         comptime action: StreamAction.Tag,
         value: StreamAction.Value(action),
     ) void {
+        if (self.as_shipped) return self.engine.vt(action, value);
         self.vtFallible(action, value) catch {
             self.engine.semantic_failure = true;
         };
@@ -381,6 +397,7 @@ comptime {
 
 fn initModule(js: *napigen.JsContext, exports: napigen.napi_value) napigen.Error!napigen.napi_value {
     try js.setNamedProperty(exports, "createTerminal", try js.createFunction(createTerminal));
+    try js.setNamedProperty(exports, "createAsShipped", try js.createFunction(createAsShipped));
     try js.setNamedProperty(exports, "destroyTerminal", try js.createFunction(destroyTerminal));
     try js.setNamedProperty(exports, "feed", try js.createFunction(feed));
     try js.setNamedProperty(exports, "encodePaste", try js.createFunction(encodePaste));
@@ -417,14 +434,20 @@ fn initModule(js: *napigen.JsContext, exports: napigen.napi_value) napigen.Error
 // ─── Terminal lifecycle ─────────────────────────────────
 
 fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
+    return initTerminal(.{ .cols = cols, .rows = rows, .max_scrollback_bytes = @as(usize, max_scrollback) }, false);
+}
+
+fn createAsShipped(cols: u16, rows: u16, max_scrollback: ?u32) !*TerminalHandle {
+    var options: Terminal.Options = .{ .cols = cols, .rows = rows };
+    if (max_scrollback) |limit| options.max_scrollback_bytes = @as(usize, limit);
+    return initTerminal(options, true);
+}
+
+fn initTerminal(options: Terminal.Options, as_shipped: bool) !*TerminalHandle {
     const handle = allocator.create(TerminalHandle) catch return error.OutOfMemory;
     errdefer allocator.destroy(handle);
 
-    handle.terminal = Terminal.init(ghostty.TinyIo.init.io(), allocator, .{
-        .cols = cols,
-        .rows = rows,
-        .max_scrollback_bytes = @as(usize, max_scrollback),
-    }) catch return error.TerminalCreationFailed;
+    handle.terminal = Terminal.init(ghostty.TinyIo.init.io(), allocator, options) catch return error.TerminalCreationFailed;
     errdefer handle.terminal.deinit(allocator);
 
     handle.title = "";
@@ -435,11 +458,11 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
     handle.unhandled_oscs = .empty;
     handle.unhandled_oscs_truncated = false;
     handle.paste_selector = null;
-    handle.stream = .init(.{
+    var stream_options: ResponseStream.Options = .{
         .allocator = allocator,
-        .osc_unknown_max_bytes = unknown_max_bytes,
         .handler = .{
             .engine = handle.terminal.vtHandler(),
+            .as_shipped = as_shipped,
             .title = &handle.title,
             .progress = &handle.progress,
             .toasts = &handle.toasts,
@@ -449,12 +472,21 @@ fn createTerminal(cols: u16, rows: u16, max_scrollback: u32) !*TerminalHandle {
             .unhandled_oscs_truncated = &handle.unhandled_oscs_truncated,
             .paste_selector = &handle.paste_selector,
         },
-    });
-    handle.stream.handler.engine.effects.write_pty = ResponseHandler.queueEngineReply;
-    handle.stream.handler.engine.effects.size = ResponseHandler.hostSize;
-    handle.stream.handler.engine.unknown_sequence = &ResponseHandler.queueUnknownSequence;
-    handle.cols = cols;
-    handle.rows = rows;
+    };
+    const engine = &stream_options.handler.engine;
+    engine.effects.write_pty = ResponseHandler.queueEngineReply;
+    engine.effects.size = ResponseHandler.hostSize;
+    if (as_shipped) {
+        engine.effects.device_attributes = ResponseHandler.deviceAttributes;
+        engine.effects.color_scheme = ResponseHandler.colorScheme;
+        engine.effects.program_status = ResponseHandler.programStatus;
+    } else {
+        stream_options.osc_unknown_max_bytes = unknown_max_bytes;
+        engine.unknown_sequence = &ResponseHandler.queueUnknownSequence;
+    }
+    handle.stream = .init(stream_options);
+    handle.cols = options.cols;
+    handle.rows = options.rows;
 
     return handle;
 }
@@ -713,6 +745,7 @@ fn resizeWithGeometry(handle: *TerminalHandle, cols: u16, rows: u16, cell: ?Cell
 
 fn resetTerm(handle: *TerminalHandle) void {
     handle.terminal.fullReset();
+    handle.stream.handler.program_state = null;
 }
 
 // ─── Text extraction ────────────────────────────────────
@@ -1088,6 +1121,7 @@ fn getMode(handle: *TerminalHandle, mode_name: []const u8) ?bool {
 // ─── Title ──────────────────────────────────────────────
 
 fn getTitle(handle: *TerminalHandle) []const u8 {
+    if (handle.stream.handler.as_shipped) return handle.terminal.getTitle() orelse "";
     return handle.title;
 }
 

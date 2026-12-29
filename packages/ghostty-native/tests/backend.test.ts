@@ -18,6 +18,58 @@ try {
 
 // R3's existing cwd/toast journeys cannot witness semantic state, pointer state or borrowed OSC 52 data.
 describe.skipIf(nativeBuildError !== null)("Ghostty native semantic, pointer and clipboard readers", () => {
+  test("asShipped forwards Ghostty replies with host-supplied default device attributes, dark scheme and status receiver", () => {
+    const size = { cols: 24, rows: 8 }
+    const backend = createGhosttyNativeBackend({ ...size, asShipped: true })
+    const native = loadGhosttyNative()
+    if (!native.createAsShipped || !native.readResponse) throw new Error("Rebuild the Ghostty addon")
+    const original = native.createAsShipped(size.cols, size.rows, null)
+    const query = (bytes: Uint8Array) => {
+      const replies: string[] = []
+      backend.onResponse = (data) => replies.push(new TextDecoder().decode(data))
+      backend.feed(bytes)
+      return replies.join("")
+    }
+    const encode = (text: string) => new TextEncoder().encode(text)
+    try {
+      for (const request of ["\x1b[c", "\x1b[>c", "\x1b[=c", "\x1b[?996n", "\x1b]7501;?\x1b\\"]) {
+        const bytes = encode(request)
+        native.feed(original, bytes)
+        const reply = native.readResponse(original)
+        expect(reply, request).toBeTruthy()
+        expect(query(bytes), request).toBe(reply)
+      }
+      backend.init(size)
+      const added = encode("\x1b[18t")
+      native.feed(original, added)
+      expect(query(added)).toBe(native.readResponse(original) ?? "")
+      backend.init({ ...size, asShipped: false })
+      expect(query(added)).toBe("\x1b[8;8;24t")
+      expect(query(encode("\x1b[?996n"))).toBe("")
+      backend.init({ ...size, asShipped: true })
+      expect(query(encode("\x1b[?996n"))).toContain("997;1n")
+    } finally {
+      native.destroyTerminal(original)
+      backend.destroy()
+    }
+  })
+
+  test("an older Ghostty addon refuses asShipped and leaves the active handle alone", () => {
+    const native = loadGhosttyNative()
+    const size = { cols: 24, rows: 8 }
+    const backend = createGhosttyNativeBackend(size)
+    const create = native.createAsShipped
+    try {
+      native.createAsShipped = undefined
+      expect(() => backend.init({ ...size, asShipped: true })).toThrow(/rebuild/i)
+      expect(() => createGhosttyNativeBackend({ ...size, asShipped: true })).toThrow(/rebuild/i)
+      expect(backend.getCursor().col).toBe(0)
+    } finally {
+      native.createAsShipped = create
+      backend.destroy()
+    }
+  })
+
   test("forwards Ghostty's DCS and graphics replies in feed order", () => {
     const backend = createGhosttyNativeBackend({ cols: 24, rows: 8 })
     const replies: string[] = []

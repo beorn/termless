@@ -26,7 +26,6 @@ import type {
 import { encodeKeyToAnsi } from "../../../src/terminal/key-encoding.ts"
 import { encodeMouseReport, type MouseEncodingState } from "../../../src/terminal/mouse-encoding.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
-import { refuseAsShipped } from "../../../src/terminal/types.ts"
 
 // ===============================================================
 // Native module loading
@@ -206,7 +205,8 @@ export function createVt100RustBackend(
   AdapterSourcesExtension &
   MouseEncodingExtension &
   Pick<Required<OscMetadataExtension>, "getNotifications" | "getOsc777Payloads" | "getCwd" | "getUnhandledSequences"> {
-  refuseAsShipped("vt100-rust", opts)
+  let asShipped = opts?.asShipped ?? false
+  const extensions = new Set(["adapter-sources", "mouse-encoding", "osc-metadata"])
   let term: Vt100RustTerminal | null = null
   let nativeMod: NativeModule | null = native ?? null
   let cols = DEFAULT_COLS
@@ -225,10 +225,13 @@ export function createVt100RustBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("vt100-rust", options)
     const mod = ensureNative()
 
-    term = new mod.Vt100RustTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
+    const shipped = options.asShipped ?? asShipped
+    term = new mod.Vt100RustTerminal(options.cols, options.rows, options.scrollbackLimit ?? (shipped ? 0 : 1000))
+    asShipped = shipped
+    if (asShipped) extensions.delete("mouse-encoding")
+    else extensions.add("mouse-encoding")
     cols = options.cols
     rows = options.rows
   }
@@ -321,15 +324,18 @@ export function createVt100RustBackend(
   }
 
   function getNotifications(): readonly string[] {
-    return [...ensureTerm().getNotifications()]
+    const t = ensureTerm()
+    return asShipped ? [] : [...t.getNotifications()]
   }
 
   function getOsc777Payloads(): readonly string[] {
-    return [...ensureTerm().getOsc777Payloads()]
+    const t = ensureTerm()
+    return asShipped ? [] : [...t.getOsc777Payloads()]
   }
 
   function getCwd(): string | null {
-    return ensureTerm().getCwd()
+    const t = ensureTerm()
+    return asShipped ? null : t.getCwd()
   }
 
   function getIconLabel(): string {
@@ -368,7 +374,7 @@ export function createVt100RustBackend(
     semanticPrompts: false,
     unicode: "13.0",
     reflow: false,
-    extensions: new Set(["adapter-sources", "mouse-encoding", "osc-metadata"]),
+    extensions,
   }
 
   // TODO(native): Wire DA1/DA2/DSR response capture in lib.rs.
@@ -385,6 +391,7 @@ export function createVt100RustBackend(
    */
   function encodeMouse(event: MouseEvent): Uint8Array | null {
     const t = ensureTerm() as Vt100RustTerminal & Vt100RustMouseState
+    if (asShipped) throw new Error("vt100-rust as shipped encodes no mouse report")
     if (typeof t.getMouseProtocolMode !== "function" || typeof t.getMouseProtocolEncoding !== "function") {
       throw new Error("mouse encoding unavailable: native addon has no mouse protocol getters")
     }

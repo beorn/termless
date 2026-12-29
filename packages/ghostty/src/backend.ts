@@ -313,7 +313,8 @@ export function createGhosttyBackend(
   MouseEncodingExtension &
   KeyEncodingExtension &
   Pick<Required<OscMetadataExtension>, "getToasts" | "getProgress" | "getCwd" | "getUnhandledSequences"> {
-  refuseAsShipped("ghostty", opts)
+  const shippedReason = "this ghostty-web build is patched"
+  refuseAsShipped("ghostty", opts, shippedReason)
   let term: GhosttyTerminal | null = null
   let keyEncoder: KeyEncoder | null = null
   const ghosttyInstance: Ghostty | null = ghostty ?? sharedGhostty
@@ -389,7 +390,7 @@ export function createGhosttyBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("ghostty", options)
+    refuseAsShipped("ghostty", options, shippedReason)
     destroy()
 
     if (!ghosttyInstance) {

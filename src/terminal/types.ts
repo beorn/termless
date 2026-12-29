@@ -25,9 +25,13 @@ export interface TerminalOptions {
 }
 
 /** Refuses `asShipped` for a backend that can't honor it, so nobody measures the adapter by mistake. */
-export function refuseAsShipped(backend: string, options: Partial<TerminalOptions> | undefined): void {
+export function refuseAsShipped(
+  backend: string,
+  options: Partial<TerminalOptions> | undefined,
+  reason = "this adapter can't yet leave out what it adds",
+): void {
   if (options?.asShipped !== true) return
-  throw new Error(`${backend} backend: asShipped is not supported; this adapter can't yet leave out what it adds`)
+  throw new Error(`${backend} backend: asShipped is not supported because ${reason}`)
 }
 
 /**

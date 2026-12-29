@@ -6,30 +6,18 @@
  * @testonly none
  */
 import { expect, test } from "vitest"
-import { createGhosttyNativeBackend } from "../packages/ghostty-native/src/backend.ts"
 import { createGhosttyBackend } from "../packages/ghostty/src/backend.ts"
 import { createKittyBackend } from "../packages/kitty/src/backend.ts"
-import { resolve as resolvePeekaboo } from "../packages/peekaboo/src/index.ts"
-import { createVt100RustBackend } from "../packages/vt100-rust/src/backend.ts"
 import { createWeztermBackend } from "../packages/wezterm/src/backend.ts"
 
 const asShipped = { cols: 80, rows: 24, asShipped: true }
 
 test.each([
-  ["ghostty-native", createGhosttyNativeBackend],
-  ["ghostty", createGhosttyBackend],
-  ["kitty", createKittyBackend],
-  ["vt100-rust", createVt100RustBackend],
-  ["wezterm", (options?: typeof asShipped) => createWeztermBackend(options, {} as never)], // an older native build
-])("%s refuses asShipped, given at the start or at init", (name, create) => {
-  const refusal = `${name} backend: asShipped is not supported`
+  ["ghostty", createGhosttyBackend, "patched"],
+  ["kitty", createKittyBackend, "clipboard"],
+  ["wezterm", (options?: typeof asShipped) => createWeztermBackend(options, {} as never), "this adapter"], // an older native build
+])("%s refuses asShipped, given at the start or at init", (name, create, reason) => {
+  const refusal = new RegExp(`^${name} backend: asShipped is not supported.*${reason}`)
   expect(() => create(asShipped)).toThrow(refusal)
   expect(() => create().init(asShipped)).toThrow(refusal)
-})
-
-test("peekaboo refuses it too", async () => {
-  const refusal = "peekaboo backend: asShipped is not supported"
-  await expect(resolvePeekaboo(asShipped)).rejects.toThrow(refusal)
-  const peekaboo = await resolvePeekaboo()
-  expect(() => peekaboo.init(asShipped)).toThrow(refusal)
 })

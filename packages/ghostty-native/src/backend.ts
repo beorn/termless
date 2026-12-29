@@ -34,7 +34,7 @@ import type {
   MouseEncodingExtension,
   MouseShapeExtension,
 } from "../../../src/terminal/types.ts"
-import { declaredPixelGeometry, refuseAsShipped } from "../../../src/terminal/types.ts"
+import { declaredPixelGeometry } from "../../../src/terminal/types.ts"
 import { loadNativeAddon } from "../../../src/load-native.ts"
 
 // ═══════════════════════════════════════════════════════
@@ -99,6 +99,7 @@ interface NativeColors {
 
 interface NativeModule {
   createTerminal(cols: number, rows: number, maxScrollback: number): NativeTerminalHandle
+  createAsShipped?(cols: number, rows: number, maxScrollback: number | null): NativeTerminalHandle
   destroyTerminal(handle: NativeTerminalHandle): void
   feed(handle: NativeTerminalHandle, data: Uint8Array): void
   encodePaste(handle: NativeTerminalHandle, data: Uint8Array): Uint8Array
@@ -302,7 +303,7 @@ export function createGhosttyNativeBackend(
     Required<OscMetadataExtension>,
     "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences"
   > {
-  refuseAsShipped("ghostty-native", opts)
+  let asShipped = opts?.asShipped ?? false
   let handle: NativeTerminalHandle | null = null
 
   function ensureHandle(): NativeTerminalHandle {
@@ -311,7 +312,7 @@ export function createGhosttyNativeBackend(
   }
 
   function init(options: TerminalOptions): void {
-    refuseAsShipped("ghostty-native", options)
+    const shipped = options.asShipped ?? asShipped
     const geometry = declaredPixelGeometry("ghostty-native", options)
     const native = loadGhosttyNative()
     const setPixelGeometry = native.setPixelGeometry
@@ -320,7 +321,17 @@ export function createGhosttyNativeBackend(
         "The loaded Ghostty native addon predates pixel geometry; rebuild it:\n  cd packages/ghostty-native && bash build/build.sh",
       )
     }
-    const nextHandle = native.createTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
+    let nextHandle: NativeTerminalHandle
+    if (shipped) {
+      if (!native.createAsShipped) {
+        throw new Error(
+          "This Ghostty addon predates asShipped. Rebuild it with bash packages/ghostty-native/build/build.sh",
+        )
+      }
+      nextHandle = native.createAsShipped(options.cols, options.rows, options.scrollbackLimit ?? null)
+    } else {
+      nextHandle = native.createTerminal(options.cols, options.rows, options.scrollbackLimit ?? 1000)
+    }
     try {
       if (geometry && setPixelGeometry) setPixelGeometry(nextHandle, geometry.cellWidth, geometry.cellHeight)
     } catch (error) {
@@ -329,6 +340,7 @@ export function createGhosttyNativeBackend(
     }
     if (handle) native.destroyTerminal(handle)
     handle = nextHandle
+    asShipped = shipped
   }
 
   if (opts) {
