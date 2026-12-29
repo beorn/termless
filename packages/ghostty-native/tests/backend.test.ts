@@ -32,24 +32,67 @@ describe.skipIf(nativeBuildError !== null)("Ghostty native semantic, pointer and
     }
     const encode = (text: string) => new TextEncoder().encode(text)
     try {
-      for (const request of ["\x1b[c", "\x1b[>c", "\x1b[=c", "\x1b[?996n", "\x1b]7501;?\x1b\\"]) {
+      for (const [request, expected] of [
+        ["\x1b[c", "\x1b[?62;22c"],
+        ["\x1b[>c", "\x1b[>1;0;0c"],
+        ["\x1b[=c", "\x1bP!|00000000\x1b\\"],
+        ["\x1b[?996n", "\x1b[?997;1n"],
+        ["\x1b[?998n", "\x1b[?999;1n"],
+        [
+          "\x1b]7501;?\x1b\\",
+          "\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\",
+        ],
+      ] as const) {
         const bytes = encode(request)
         native.feed(original, bytes)
         const reply = native.readResponse(original)
-        expect(reply, request).toBeTruthy()
+        expect(reply, request).toBe(expected)
         expect(query(bytes), request).toBe(reply)
       }
       backend.init(size)
       const added = encode("\x1b[18t")
       native.feed(original, added)
-      expect(query(added)).toBe(native.readResponse(original) ?? "")
+      expect(native.readResponse(original) ?? "").toBe("")
+      expect(query(added)).toBe("")
+      backend.init({ ...size, pixelGeometry: { cellWidth: 10, cellHeight: 20 } })
+      expect(query(encode("\x1b[14t\x1b[16t\x1b[18t"))).toBe("\x1b[4;160;240t\x1b[6;20;10t\x1b[8;8;24t")
       backend.init({ ...size, asShipped: false })
       expect(query(added)).toBe("\x1b[8;8;24t")
       expect(query(encode("\x1b[?996n"))).toBe("")
       backend.init({ ...size, asShipped: true })
-      expect(query(encode("\x1b[?996n"))).toContain("997;1n")
+      expect(query(encode("\x1b[?996n"))).toBe("\x1b[?997;1n")
     } finally {
       native.destroyTerminal(original)
+      backend.destroy()
+    }
+  })
+
+  test.each([false, true])("Ghostty reports and unknown OSC survive asShipped=%s", (asShipped) => {
+    const backend = createGhosttyNativeBackend({ cols: 40, rows: 6, asShipped })
+    try {
+      backend.feed(
+        new TextEncoder().encode(
+          "\x1b]9;hello\x07\x1b]777;notify;t;b\x07\x1b]9;4;1;50\x07" +
+            "\x1b]133;A\x07$ \x1b]133;B\x07ls\r\n\x1b]133;C\x07x\r\n\x1b]133;D;3\x07" +
+            "\x1b]52;c;aGk=\x07\x1b]52;c;?\x07\x1b]99999;x\x07\x1b]2;report\x07\x1b]7;file://h/one\x07",
+        ),
+      )
+      expect(backend.getToasts()).toEqual([
+        { title: "", body: "hello" },
+        { title: "t", body: "b" },
+      ])
+      expect(backend.getProgress()).toEqual({ state: 1, value: 50 })
+      expect(backend.getSemanticMarks().map((mark) => mark.type)).toEqual([
+        "prompt",
+        "command",
+        "output",
+        "command-end",
+      ])
+      expect(backend.getClipboardState()).toEqual({ writes: [{ selector: "c", payload: "aGk=" }], pasteSelector: "c" })
+      expect(backend.getUnhandledSequences()).toEqual([{ kind: "osc", code: "99999" }])
+      expect(backend.getTitle()).toBe("report")
+      expect(backend.getCwd()).toBe("file://h/one")
+    } finally {
       backend.destroy()
     }
   })

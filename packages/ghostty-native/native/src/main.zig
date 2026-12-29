@@ -183,7 +183,10 @@ const ResponseHandler = struct {
         comptime action: StreamAction.Tag,
         value: StreamAction.Value(action),
     ) void {
-        if (self.as_shipped) return self.engine.vt(action, value);
+        if (self.as_shipped) switch (action) {
+            .semantic_prompt, .clipboard_contents, .progress_report, .show_desktop_notification => {},
+            else => return self.engine.vt(action, value),
+        };
         self.vtFallible(action, value) catch {
             self.engine.semantic_failure = true;
         };
@@ -460,6 +463,7 @@ fn initTerminal(options: Terminal.Options, as_shipped: bool) !*TerminalHandle {
     handle.paste_selector = null;
     var stream_options: ResponseStream.Options = .{
         .allocator = allocator,
+        .osc_unknown_max_bytes = unknown_max_bytes,
         .handler = .{
             .engine = handle.terminal.vtHandler(),
             .as_shipped = as_shipped,
@@ -476,13 +480,11 @@ fn initTerminal(options: Terminal.Options, as_shipped: bool) !*TerminalHandle {
     const engine = &stream_options.handler.engine;
     engine.effects.write_pty = ResponseHandler.queueEngineReply;
     engine.effects.size = ResponseHandler.hostSize;
+    engine.unknown_sequence = &ResponseHandler.queueUnknownSequence;
     if (as_shipped) {
         engine.effects.device_attributes = ResponseHandler.deviceAttributes;
         engine.effects.color_scheme = ResponseHandler.colorScheme;
         engine.effects.program_status = ResponseHandler.programStatus;
-    } else {
-        stream_options.osc_unknown_max_bytes = unknown_max_bytes;
-        engine.unknown_sequence = &ResponseHandler.queueUnknownSequence;
     }
     handle.stream = .init(stream_options);
     handle.cols = options.cols;
