@@ -1051,6 +1051,25 @@ describe.skipIf(!isKittyAvailable())("kitty bridge callbacks", () => {
     }
   })
 
+  test("answers the OSC 7501 question through kitty's own status store", () => {
+    const backend = createKittyBackend({ cols: 80, rows: 24 })
+    let response = ""
+    backend.onResponse = (bytes) => (response += new TextDecoder().decode(bytes))
+    const ask = (text: string) => {
+      response = ""
+      backend.feed(new TextEncoder().encode(text))
+      backend.getCursor()
+      return response
+    }
+    try {
+      expect(ask("\x1b]7501;state=working:app=test\x1b\\")).toBe("")
+      expect(ask("\x1b]7501;?\x1b\\")).toMatch(/^\x1b\]7501;\?:[^\x1b]*states=[^\x1b]*working[^\x1b]*\x1b\\$/)
+      expect(backend.getWarnings()).toEqual([])
+    } finally {
+      backend.destroy()
+    }
+  })
+
   /**
    * @failure #32091: every OSC 52 callback was unreproduced, so kitty's clipboard cells measured nothing.
    * @consumer Terminfo extensions.osc52-write through getClipboardState

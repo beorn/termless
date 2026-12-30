@@ -47,6 +47,7 @@ from kitty.constants import version as KITTY_VERSION
 from kitty.fast_data_types import Screen, get_boss, get_options, set_boss, set_options
 from kitty.notifications import DesktopIntegration, NotificationManager, PayloadType
 from kitty.options.types import defaults
+from kitty.program_status import ProgramStatus
 from kitty.progress import Progress
 
 # The headless window's one non-default option: kitty's own clipboard_control values with the read permission a human
@@ -239,6 +240,8 @@ class Callbacks:
     is_dark = Window.is_dark
     # OSC 52 and OSC 5522: kitty's own request manager under its default clipboard_control option.
     clipboard_control = Window.clipboard_control
+    # OSC 7501: kitty's own status store answers the detection question.
+    program_status_report = Window.program_status_report
     destroyed = False
 
     def refresh(self, reload_all_gpu_data=False):
@@ -264,6 +267,7 @@ class Callbacks:
         self.parser_errors = []  # Native diagnostic-parser error rows, not callback receipts
         self.progress = ReportedProgress()  # Window.progress: kitty's stored OSC 9;4 state, as kitty's Window.__init__ does
         self.clipboard_request_manager = ClipboardRequestManager(self.id)  # as kitty's Window.__init__ does
+        self.program_status = ProgramStatus()  # as kitty's Window.__init__ does
 
     def write(self, data):
         raw = bytes(data)
@@ -274,6 +278,7 @@ class Callbacks:
         """A Window callback that changes host or title state only and never writes to the child."""
 
     osc_context = on_reset = on_bell = no_reply
+    program_status_changed = no_reply  # Window's tells watchers and redraws the tab bar.
     # The OSC 9;4 path's only stubs, both host side effects that never touch the stored Progress: the headless window
     # has no tab (Window.desktop_notify:1394-1395 updates the tab bar), and no timer loop for the finished-bar clear
     # (:1396 clear_progress_if_needed arms add_timer). Progress.update and screen.set_progress run as kitty runs them.
