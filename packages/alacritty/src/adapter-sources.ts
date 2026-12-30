@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/alacritty/src/backend.ts",
-      blobOid: "53a5a00e024a9250be4b6b4b0ee9caf9f230a794",
+      blobOid: "3cf1381c6c99a7bbd021a950b2c1ce7410b85572",
     },
     {
       path: "packages/alacritty/native/src/lib.rs",

@@ -73,6 +73,7 @@ function feedText(backend: TerminalBackend, text: string): void {
 describeNative("alacritty unhandled-sequence report (#45555)", () => {
   test("carries the OSC codes vte's own parser leaves unhandled, and none for a handled OSC", () => {
     const backend = createBackend()
+    expect(hasExtension(backend, "osc-metadata")).toBe(true)
     const read = () => backend.getUnhandledSequences?.() ?? []
     feedText(backend, "\x1b]2;handled title\x07")
     expect(read(), "a handled OSC 2 adds nothing").toEqual([])

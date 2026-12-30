@@ -346,7 +346,7 @@ export function createAlacrittyBackend(
     semanticPrompts: false,
     unicode: "15.1",
     reflow: true,
-    extensions: new Set(["adapter-sources", "hyperlinks", "mouse-encoding"]),
+    extensions: new Set(["adapter-sources", "hyperlinks", "mouse-encoding", "osc-metadata"]),
   }
 
   // oxlint-disable-next-line typescript/no-deprecated -- This registered adapter retains the TerminalBackend lifecycle until unterm phase A4.
