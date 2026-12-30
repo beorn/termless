@@ -143,6 +143,7 @@ interface BridgeCursor {
 
 interface BridgeSnapshot {
   encodedKey?: string
+  keyAction?: KeyDescriptor["action"]
   encodedMouse?: string | null
   cells: BridgeCell[][]
   cursor: BridgeCursor
@@ -419,13 +420,17 @@ export function createKittyBackend(
     if (!named && (scalar.length !== 1 || codePoint === undefined || (codePoint >= 0xd800 && codePoint <= 0xdfff))) {
       throw new Error(`Kitty key encoding requires one named key or Unicode scalar: ${JSON.stringify(key.key)}`)
     }
-    if (key.shift && (!named || key.key === "Space")) {
+    const shifted = key.shift && /^[A-Z]$/.test(key.key)
+    if (key.shift && !shifted && (!named || key.key === "Space")) {
       throw new Error("Kitty Shift with a printable scalar needs a keyboard-layout fixture")
     }
-    const encoded = replayAndSnapshot({ op: "encode-key", event: key }).encodedKey
+    const action = key.action ?? "press"
+    const event = shifted ? { ...key, key: key.key.toLowerCase(), shifted: key.key } : key
+    const { encodedKey: encoded, keyAction } = replayAndSnapshot({ op: "encode-key", event: { ...event, action } })
     if (typeof encoded !== "string" || Buffer.from(encoded, "base64").toString("base64") !== encoded) {
       throw new Error("Kitty bridge returned missing, non-string or malformed base64 encodedKey")
     }
+    if (keyAction !== action) throw new Error(`Kitty bridge did not confirm encodedKey action ${action}`)
     return new Uint8Array(Buffer.from(encoded, "base64"))
   }
 

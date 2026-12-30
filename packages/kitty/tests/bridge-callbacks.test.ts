@@ -1546,15 +1546,7 @@ print(json.dumps(result))
         [0, true],
         [0, false],
         [1, false],
-        [0, false],
-        [0, false],
-        [0, false],
-        [0, false],
-        [0, false],
-        [0, false],
-        [0, false],
-        [0, false],
-        [0, false],
+        ...Array.from({ length: 9 }, () => [0, false]),
       ])
       for (const trace of traces) {
         expect(trace.key_encoding_flags).toBe(trace.screenFlags)
@@ -1565,6 +1557,14 @@ print(json.dumps(result))
       }
       // Empty bytes are accepted here only after the real native encoder returned them.
       expect(traces.at(-1)?.nativeBytes).toBe("")
+      const release = () => backend.encodeKey({ key: "i", ctrl: true, action: "release" })
+      expect(release()).toEqual(bytes(""))
+      feed("\x1b[>3u")
+      expect(backend.encodeKey({ key: "i", ctrl: true, action: "press" })).toEqual(bytes("\x1b[105;5u"))
+      expect(release()).toEqual(bytes("\x1b[105;5:3u"))
+      feed("\x1b[<u\x1b[>5u")
+      expect(backend.encodeKey({ key: "D", shift: true, ctrl: true })).toEqual(bytes("\x1b[100:68;6u"))
+      expect(traces.at(-1)).toMatchObject({ key: 100, shifted_key: 68, text: "" })
       expect(host).not.toHaveBeenCalled()
     } finally {
       backend.destroy()
@@ -1592,8 +1592,10 @@ test("encoding leaves cached snapshots, mutation logs and pending reply ownershi
   const replay = vi
     .mocked(childProcess.execFileSync)
     .mockReturnValueOnce(JSON.stringify(base))
-    .mockReturnValueOnce(JSON.stringify({ ...base, cursor: { ...base.cursor, x: 7 }, encodedKey: "YQ==" }))
-    .mockReturnValueOnce(JSON.stringify({ ...base, responses: reply, encodedKey: "YQ==" }))
+    .mockReturnValueOnce(
+      JSON.stringify({ ...base, cursor: { ...base.cursor, x: 7 }, encodedKey: "YQ==", keyAction: "press" }),
+    )
+    .mockReturnValueOnce(JSON.stringify({ ...base, responses: reply, encodedKey: "YQ==", keyAction: "press" }))
     .mockReturnValueOnce(JSON.stringify({ ...base, responses: reply }))
     .mockReturnValueOnce(JSON.stringify({ ...base, responses: reply }))
   replay.mockClear()
@@ -1717,6 +1719,8 @@ test.each([
   { label: "non-string", field: { encodedKey: 1 } },
   { label: "non-base64", field: { encodedKey: "%%%" } },
   { label: "noncanonical base64", field: { encodedKey: "YQ" } },
+  { label: "old bridge", field: { encodedKey: "YQ==" } },
+  { label: "wrong action", field: { encodedKey: "YQ==", keyAction: "release" } },
 ])("rejects $label encodedKey instead of substituting bytes", async ({ field }) => {
   const actual = await vi.importActual<typeof childProcess>("node:child_process")
   vi.stubEnv("KITTY_BINARY", process.execPath)

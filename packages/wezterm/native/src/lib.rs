@@ -530,6 +530,30 @@ impl WeztermTerminal {
         alt: bool,
         super_key: bool,
     ) -> Result<Buffer> {
+        self.encode_key_event(key, shift, ctrl, alt, super_key, true)
+    }
+
+    #[napi]
+    pub fn encode_key_up(
+        &mut self,
+        key: String,
+        shift: bool,
+        ctrl: bool,
+        alt: bool,
+        super_key: bool,
+    ) -> Result<Buffer> {
+        self.encode_key_event(key, shift, ctrl, alt, super_key, false)
+    }
+
+    fn encode_key_event(
+        &mut self,
+        key: String,
+        shift: bool,
+        ctrl: bool,
+        alt: bool,
+        super_key: bool,
+        is_down: bool,
+    ) -> Result<Buffer> {
         let unsupported = || {
             Error::from_reason(format!(
                 "wezterm keyboard API has no native encoding for {key:?}; expected a shared named key, F1-F24, or one Unicode scalar"
@@ -585,8 +609,12 @@ impl WeztermTerminal {
         }
 
         self.encode_input(|term| {
-            term.key_down(native_key, modifiers)
-                .map_err(|err| Error::from_reason(format!("wezterm key encoding failed: {err}")))
+            if is_down {
+                term.key_down(native_key, modifiers)
+            } else {
+                term.key_up(native_key, modifiers)
+            }
+            .map_err(|err| Error::from_reason(format!("wezterm key encoding failed: {err}")))
         })
     }
 

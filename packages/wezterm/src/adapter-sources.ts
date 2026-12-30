@@ -6,11 +6,11 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/wezterm/src/backend.ts",
-      blobOid: "d9f0672d0e1bb1771d9465f70d8098e82a948daa",
+      blobOid: "c13768b31e5070ce781a2b69c00c06eb8e339478",
     },
     {
       path: "packages/wezterm/native/src/lib.rs",
-      blobOid: "67deaf12f63fd9bd937d5621f669d7a48b698e38",
+      blobOid: "bf57a1ee66b72ae83b06435e881dd95af9de03e0",
     },
     {
       path: "src/load-native.ts",

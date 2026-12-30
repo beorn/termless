@@ -115,6 +115,7 @@ export function parseKey(key: string): KeyDescriptor {
  */
 export function keyToAnsi(key: KeyDescriptor | string): string {
   const desc = typeof key === "string" ? parseKey(key) : key
+  if (desc.action === "release") throw new Error("ANSI key encoding cannot represent a key release")
   const { key: mainKey, ctrl, alt, shift } = desc
   const hasSuperOrMeta = desc.super
 

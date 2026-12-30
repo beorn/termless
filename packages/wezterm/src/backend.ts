@@ -82,6 +82,7 @@ interface WeztermTerminal {
   feed(data: Buffer): void
   encodePaste(text: string): Buffer
   encodeKey(key: string, shift: boolean, ctrl: boolean, alt: boolean, superKey: boolean): Buffer
+  encodeKeyUp(key: string, shift: boolean, ctrl: boolean, alt: boolean, superKey: boolean): Buffer
   encodeMouse(
     x: number,
     y: number,
@@ -396,12 +397,13 @@ export function createWeztermBackend(
     if (/[\uD800-\uDFFF]/u.test(key.key)) {
       throw new Error("WezTerm key must contain a valid Unicode scalar")
     }
-    if (typeof t.encodeKey !== "function") {
+    const method = key.action === "release" ? "encodeKeyUp" : "encodeKey"
+    if (typeof t[method] !== "function") {
       throw new Error(
-        "The loaded WezTerm native addon predates encodeKey; rebuild and copy it from the Termless root:\n  nix shell .#native-tools --command bun run --cwd packages/wezterm build:native",
+        `The loaded WezTerm native addon predates ${method}; rebuild and copy it from the Termless root:\n  nix shell .#native-tools --command bun run --cwd packages/wezterm build:native`,
       )
     }
-    return new Uint8Array(t.encodeKey(key.key, !!key.shift, !!key.ctrl, !!key.alt, !!key.super))
+    return new Uint8Array(t[method](key.key, !!key.shift, !!key.ctrl, !!key.alt, !!key.super))
   }
 
   function encodePaste(text: string): Uint8Array {

@@ -472,7 +472,7 @@ export function createGhosttyBackend(
       (event.super ? Mods.SUPER : 0)
     // ghostty-web 0.4.0 ignores consumedMods, composing and unshiftedCodepoint; do not invent their behavior.
     return encoder.encode({
-      action: KeyAction.PRESS,
+      action: event.action === "release" ? KeyAction.RELEASE : KeyAction.PRESS,
       key,
       mods,
       // Preserve original text for unmapped characters; mapped physical key names are not text.

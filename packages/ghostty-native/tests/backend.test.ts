@@ -387,8 +387,8 @@ describe.skipIf(nativeBuildError !== null)(
     })
 
     test("native key encoding follows the same handle's modes and lifecycle", () => {
-      const native = loadGhosttyNative()
-      const spy = vi.spyOn(native, "encodeKey")
+      const spy = vi.spyOn(loadGhosttyNative(), "encodeKey")
+      const anyHandle = expect.anything()
       const backend = createGhosttyNativeBackend({ cols: 10, rows: 2 })
       const other = createGhosttyNativeBackend({ cols: 10, rows: 2 })
       const encoder = new TextEncoder()
@@ -419,9 +419,15 @@ describe.skipIf(nativeBuildError !== null)(
         expect(decoder.decode(backend.encodeKey({ key: "two scalars" }))).toBe("two scalars")
         expect([...backend.encodeKey({ key: "Control" })]).toEqual([])
         backend.encodeKey({ key: "F12", shift: true, ctrl: true, alt: true, super: true })
-        expect(spy).toHaveBeenLastCalledWith(expect.anything(), "f12", "", 0, true, true, true, true)
+        expect(spy).toHaveBeenLastCalledWith(anyHandle, "press", "f12", "", 0, true, true, true, true)
         backend.encodeKey({ key: "A", shift: true })
-        expect(spy).toHaveBeenLastCalledWith(expect.anything(), "unidentified", "A", 97, true, false, false, false)
+        expect(spy).toHaveBeenLastCalledWith(anyHandle, "press", "unidentified", "A", 97, true, false, false, false)
+        const ctrlI = (action: "press" | "release") => backend.encodeKey({ key: "i", ctrl: true, action })
+        backend.feed(encoder.encode("\x1b[>3u"))
+        expect(decoder.decode(ctrlI("press"))).toBe("\x1b[105;5u")
+        expect(decoder.decode(ctrlI("release"))).toBe("\x1b[105;5:3u")
+        backend.feed(encoder.encode("\x1b[<u"))
+        expect(ctrlI("release")).toHaveLength(0)
         expect(onResponse).not.toHaveBeenCalled()
         backend.feed(encoder.encode("\x1b[?1l"))
         expect(decoder.decode(backend.encodeKey({ key: "ArrowUp" }))).toBe("\x1b[A")
@@ -451,7 +457,7 @@ describe.skipIf(nativeBuildError !== null)(
       let result: Uint8Array
       try {
         const encode = (tag: string, text: string, scalar: number, shift = false) =>
-          native.encodeKey(handle, tag, text, scalar, shift, false, false, false)
+          native.encodeKey(handle, "press", tag, text, scalar, shift, false, false, false)
         expect(() => encode("unknown_native_tag", "", 0)).toThrow()
         expect(() => encode("unidentified", "a", 0xd800)).toThrow()
         expect(() => encode("unidentified", "a", 0x110000)).toThrow()
@@ -477,6 +483,8 @@ describe.skipIf(nativeBuildError !== null)(
         Object.defineProperty(native, "encodeKey", { value: undefined, configurable: true, writable: true })
         expect(() => backend.encodeKey({ key: "a" })).toThrow(/predates encodeKey.*rebuild/s)
         expect(() => backend.encodeKey({ key: "a" })).toThrow(/cd packages\/ghostty-native && bash build\/build.sh/)
+        native.encodeKey = (handle, keyTag) => original(handle, "press", keyTag, "i", 105, false, true, false, false)
+        expect(() => backend.encodeKey({ key: "i", ctrl: true, action: "release" })).toThrow(/UnknownKeyTag/)
       } finally {
         Object.defineProperty(native, "encodeKey", { value: original, configurable: true, writable: true })
         backend.destroy()

@@ -105,6 +105,7 @@ interface NativeModule {
   encodePaste(handle: NativeTerminalHandle, data: Uint8Array): Uint8Array
   encodeKey(
     handle: NativeTerminalHandle,
+    action: "press" | "release",
     keyTag: string,
     utf8: string,
     unshiftedCodepoint: number,
@@ -413,6 +414,7 @@ export function createGhosttyNativeBackend(
     return new Uint8Array(
       native.encodeKey(
         handle,
+        key.action ?? "press",
         named === undefined ? "unidentified" : named,
         utf8,
         codepoint,

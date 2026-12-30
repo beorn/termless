@@ -419,6 +419,7 @@ export function createLibvtermBackend(
   }
 
   function encodeKey(key: KeyDescriptor): Uint8Array {
+    if (key.action === "release") throw new Error("libvterm has no native key release function")
     const unsupported = () => new Error(`libvterm keyboard API has no native encoding for ${JSON.stringify(key)}`)
     if (key.super) throw unsupported()
     const modifiers = (key.shift ? 1 : 0) | (key.alt ? 2 : 0) | (key.ctrl ? 4 : 0)

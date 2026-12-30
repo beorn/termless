@@ -446,6 +446,8 @@ describe("encodeKeyToAnsi", () => {
     const desc = parseKey("Ctrl+a")
     const bytes = encodeKeyToAnsi(desc)
     expect(bytes).toEqual(new Uint8Array([1]))
+    expect(encodeKeyToAnsi({ ...desc, action: "press" })).toEqual(bytes)
+    expect(() => encodeKeyToAnsi({ ...desc, action: "release" })).toThrow(/release/)
   })
 
   test("Alt+x produces ESC prefix", () => {

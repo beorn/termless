@@ -277,6 +277,7 @@ test("key descriptors follow native modifier semantics and classify text once", 
       expect(calls, JSON.stringify(key)).toEqual(codes.map((code) => [kind, code, mods]))
       expect(capturing).toBe(false)
     }
+    expect(() => backend.encodeKey({ key: "i", ctrl: true, action: "release" })).toThrow(/release/)
     for (const key of [{ key: "ab", ctrl: true }, { key: "F13" }, { key: "x", super: true }, { key: "Meta" }]) {
       calls.length = 0
       expect(() => backend.encodeKey(key)).toThrow(/libvterm.*no native encoding/i)

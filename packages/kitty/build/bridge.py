@@ -820,21 +820,23 @@ def handle_command(cmd):
             native_key = getattr(native, "GLFW_FKEY_" + names[key])
             text = ""
         elif len(scalar) == 1 and not 0xD800 <= ord(scalar) <= 0xDFFF:
-            if event.get("shift"):
+            if event.get("shift") and not event.get("shifted"):
                 raise ValueError("Kitty Shift with a printable scalar needs a keyboard-layout fixture")
             native_key = ord(scalar)
-            text = "" if any(event.get(m) for m in ("ctrl", "alt", "super")) else scalar
+            text = "" if any(event.get(m) for m in ("ctrl", "alt", "super")) else event.get("shifted", scalar)
         else:
             raise ValueError(f"Kitty key encoding requires one named key or Unicode scalar: {key!r}")
         mods = 0
         for field, constant in (("shift", "SHIFT"), ("ctrl", "CONTROL"), ("alt", "ALT"), ("super", "SUPER")):
             if event.get(field):
                 mods |= getattr(native, "GLFW_MOD_" + constant)
+        action = {"press": native.GLFW_PRESS, "release": native.GLFW_RELEASE}[event.get("action", "press")]
         encoded = native.encode_key_for_tty(
-            key=native_key, shifted_key=0, alternate_key=0, mods=mods, action=native.GLFW_PRESS,
+            key=native_key, shifted_key=ord(event.get("shifted", "\0")), alternate_key=0, mods=mods, action=action,
             key_encoding_flags=screen.current_key_encoding_flags(), text=text, cursor_key_mode=screen.cursor_key_mode,
         )
-        return {"encodedKey": base64.b64encode(encoded.encode("utf-8")).decode("ascii")}
+        return {"encodedKey": base64.b64encode(encoded.encode("utf-8")).decode("ascii"),
+                "keyAction": "release" if action == native.GLFW_RELEASE else "press"}
 
     elif op == "resize":
         cols = cmd["cols"]
@@ -922,7 +924,7 @@ def batch_main():
             if "pasteEncoding" in result:
                 paste_encoding = result["pasteEncoding"]
             if "encodedKey" in result:
-                encoded_key = result["encodedKey"]
+                encoded_key = result
             if "encodedMouse" in result:
                 encoded_mouse = result["encodedMouse"]
                 mouse_encoding_requested = True
@@ -941,7 +943,7 @@ def batch_main():
         if paste_encoding is not None:
             snapshot["pasteEncoding"] = paste_encoding
         if encoded_key is not None:
-            snapshot["encodedKey"] = encoded_key
+            snapshot.update(encoded_key)
         if mouse_encoding_requested:
             snapshot["encodedMouse"] = encoded_mouse
         all_cmd_output_markings.extend(snapshot.get("cmdOutputMarkings", ()))

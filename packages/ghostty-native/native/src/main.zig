@@ -556,6 +556,7 @@ fn feed(js: *napigen.JsContext, handle: *TerminalHandle, data_val: napigen.napi_
 fn encodeKey(
     js: *napigen.JsContext,
     handle: *TerminalHandle,
+    action: []const u8,
     key_tag: []const u8,
     utf8: []const u8,
     unshifted_codepoint: u32,
@@ -581,7 +582,12 @@ fn encodeKey(
         physical = ghostty.input.Key.fromASCII(@intCast(unshifted_codepoint)) orelse .unidentified;
     }
     const event: ghostty.input.KeyEvent = .{
-        .action = .press,
+        .action = if (std.mem.eql(u8, action, "press"))
+            .press
+        else if (std.mem.eql(u8, action, "release"))
+            .release
+        else
+            return error.InvalidKeyAction,
         .key = physical,
         .mods = .{ .shift = shift, .ctrl = ctrl, .alt = alt, .super = super_mod },
         .consumed_mods = .{},

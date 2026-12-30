@@ -1013,6 +1013,7 @@ describe.skipIf(nativeBuildError !== null)(
           expect(() => native.encodeKey(key, false, false, false, false)).toThrow(/wezterm.*no native encoding/)
         }
         expect(() => native.encodeKey("ab", false, true, false, false)).toThrow(/wezterm.*no native encoding/)
+        expect(() => backend.encodeKey({ key: "ab", action: "release" })).toThrow(/wezterm.*no native encoding/)
         expect(native.readResponse()).toEqual(Buffer.from("\x1b[0n"))
         expect(native.readResponse()).toBeNull()
       })
@@ -1021,12 +1022,14 @@ describe.skipIf(nativeBuildError !== null)(
         const native = new (loadWeztermNative().WeztermTerminal)(80, 24)
         native.feed(Buffer.from("\x1b[5n\x1b[?1h\x1b[?1$p"))
         expect(native.encodeKey("ArrowUp", false, false, false, false)).toEqual(Buffer.from("\x1bOA"))
+        expect(native.encodeKeyUp("ArrowUp", false, false, false, false)).toEqual(Buffer.alloc(0))
         expect(native.readResponse()).toEqual(Buffer.from("\x1b[0n\x1b[?1;1$y"))
         expect(native.readResponse()).toBeNull()
         const replies: Uint8Array[] = []
         backend.onResponse = (bytes) => replies.push(bytes)
         const before = { screen: backend.getText(), cursor: backend.getCursor() }
-        backend.encodeKey({ key: "a" })
+        expect(backend.encodeKey({ key: "a", action: "press" })).toEqual(encode("a"))
+        expect(backend.encodeKey({ key: "a", action: "release" })).toEqual(new Uint8Array())
         expect(replies).toEqual([])
         expect({ screen: backend.getText(), cursor: backend.getCursor() }).toEqual(before)
         backend.feed(encode("\x1b[6n"))
@@ -1075,9 +1078,15 @@ describe.skipIf(nativeBuildError !== null)(
       test("names the rebuild command when the native method is missing", () => {
         const native = loadWeztermNative()
         class StaleTerminal extends native.WeztermTerminal {}
-        Object.defineProperty(StaleTerminal.prototype, "encodeKey", { value: undefined })
+        const press = vi.fn(() => Buffer.from("a"))
+        Object.defineProperty(StaleTerminal.prototype, "encodeKey", { value: press, configurable: true })
+        Object.defineProperty(StaleTerminal.prototype, "encodeKeyUp", { value: undefined })
         const stale = createWeztermBackend({ cols: 80, rows: 24 }, { WeztermTerminal: StaleTerminal })
         try {
+          expect(() => stale.encodeKey({ key: "a", action: "release" })).toThrow(/predates encodeKeyUp.*rebuild/)
+          expect(press).not.toHaveBeenCalled()
+          expect(stale.encodeKey({ key: "a" })).toEqual(encode("a"))
+          Object.defineProperty(StaleTerminal.prototype, "encodeKey", { value: undefined })
           expect(() => stale.encodeKey({ key: "ArrowUp" })).toThrow(/predates encodeKey.*rebuild and copy/)
         } finally {
           stale.destroy()

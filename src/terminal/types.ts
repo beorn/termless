@@ -106,7 +106,10 @@ export interface ScrollbackState {
 // ── Key ──
 
 export interface KeyDescriptor {
+  /** With Shift, an uppercase A–Z supplies both the unshifted letter and its capital. */
   key: string
+  /** Defaults to press. An encoder unable to deliver a release must refuse it. */
+  action?: "press" | "release"
   shift?: boolean
   ctrl?: boolean
   alt?: boolean
