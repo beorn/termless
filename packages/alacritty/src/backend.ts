@@ -75,6 +75,7 @@ interface NativeAlacrittyTerminal {
   getClipboardWrites(): { selector: string; text: string }[]
   getClipboardControl(): string
   getUnhandledSequences(): { kind: "osc" | "csi"; code: string }[]
+  getEngineEvents(): { name: string; count: number }[]
   getScrollback(): [number, number, number] // [viewportOffset, totalLines, screenLines]
   scrollViewport(delta: number): void
   destroy(): void
@@ -165,7 +166,7 @@ export function createAlacrittyBackend(
 ): TerminalBackend &
   HyperlinkExtension &
   AdapterSourcesExtension &
-  Pick<Required<OscMetadataExtension>, "getUnhandledSequences"> {
+  Pick<Required<OscMetadataExtension>, "getUnhandledSequences" | "getEngineEvents"> {
   let asShipped = opts?.asShipped ?? false
   let term: NativeAlacrittyTerminal | null = null
 
@@ -285,6 +286,10 @@ export function createAlacrittyBackend(
     return ensureTerm().getUnhandledSequences()
   }
 
+  function getEngineEvents(): readonly { readonly name: string; readonly count: number }[] {
+    return ensureTerm().getEngineEvents()
+  }
+
   function getScrollback(): ScrollbackState {
     const [relativeOffset, totalLines, screenLines] = ensureTerm().getScrollback()
     const viewportTop = totalLines - screenLines - relativeOffset
@@ -354,7 +359,7 @@ export function createAlacrittyBackend(
     HyperlinkExtension &
     AdapterSourcesExtension &
     MouseEncodingExtension &
-    Pick<Required<OscMetadataExtension>, "getUnhandledSequences"> = {
+    Pick<Required<OscMetadataExtension>, "getUnhandledSequences" | "getEngineEvents"> = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "alacritty",
     init,
@@ -375,6 +380,7 @@ export function createAlacrittyBackend(
     getTitle,
     getClipboardState,
     getUnhandledSequences,
+    getEngineEvents,
     getScrollback,
     scrollViewport,
     encodeKey: encodeKeyToAnsi,

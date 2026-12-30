@@ -117,6 +117,14 @@ describe.skipIf(nativeBuildError !== null)(
       ])
     })
 
+    test("names each control sequence the engine refuses, and an OSC it only has a name for (#34529)", () => {
+      const read = () => backend.getUnhandledSequences?.() ?? []
+      backend.feed(encode("\x1b[1;5;31mA\x1b[0m\x1b[2J\x1b[4 q\x1b[?25l\x1b]105;0\x07"))
+      expect(read(), "blink, colours, erase, cursor shape, cursor hiding and OSC 105 are known").toEqual([])
+      backend.feed(encode("\x1b[2*x\x1b[9 p\x1b[6;7;8;9 ~\x1b]5;0;?\x07"))
+      expect(read().map(({ kind, code }) => kind + code)).toEqual(["csi*2x", "csi 9p", "csi 6;7;8;9~", "osc5"])
+    })
+
     // Existing URI/blink tests never observe the distinct stored SGR 58/59 color.
     test("preserves indexed, truecolor and reset underline colors through the cell ABI", () => {
       backend.feed(encode("\x1b[4;38;5;5mC\x1b[58;5;5mI\x1b[58;2;255;0;128mR\x1b[59mD\x1b[0m"))

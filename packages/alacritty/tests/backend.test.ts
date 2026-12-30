@@ -94,6 +94,32 @@ describeNative("alacritty unhandled-sequence report (#45555)", () => {
     ])
     backend.destroy()
   })
+
+  test("names each control sequence and attribute the engine refuses, and none it knows (#34529)", () => {
+    const backend = createBackend()
+    const read = () => backend.getUnhandledSequences?.() ?? []
+    feedText(backend, "\x1b[1;31mA\x1b[0m\x1b[2J\x1b[4 q\x1b[?25l")
+    expect(read(), "colours, erase, cursor shape and cursor hiding are known").toEqual([])
+    feedText(backend, "\x1b[2*x\x1b[9 p\x1b[1;5mB\x1b[6;7;8;9 ~")
+    expect(read()).toEqual(["*2x", " 9p", "5m", " 6;7;8;9~"].map((code) => ({ kind: "csi", code })))
+    backend.destroy()
+  })
+
+  test("lists every event the engine sends, and none for a pointer shape it takes and drops (#34529)", () => {
+    const backend = createBackend()
+    const read = () => backend.getEngineEvents?.()
+    feedText(backend, "\x1b]22;pointer\x07")
+    expect(read(), "OSC 22 tells the app nothing").toEqual([])
+    feedText(backend, "\x1b[?1000h\x1b]2;a (title)\x07\x07\x07\x1b[c")
+    expect(read()).toEqual([
+      { name: "MouseCursorDirty", count: 1 },
+      { name: "Title", count: 1 },
+      { name: "Bell", count: 2 },
+      { name: "PtyWrite", count: 1 },
+    ])
+    expect(backend.getUnhandledSequences?.(), "the engine knows OSC 22").toEqual([])
+    backend.destroy()
+  })
 })
 
 describeNative("alacritty accepted clipboard callbacks", () => {

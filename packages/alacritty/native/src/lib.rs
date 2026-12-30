@@ -69,6 +69,8 @@ impl ClipboardWrites {
 struct EventProxy {
     title: Arc<Mutex<String>>,
     bell_count: Arc<Mutex<u32>>,
+    /// Every event the engine sent, by name and in the order the names first came.
+    events: Arc<Mutex<Vec<JsEngineEvent>>>,
     response_buf: Arc<Mutex<Vec<u8>>>,
     color_requests: Arc<Mutex<Vec<ColorRequest>>>,
     clipboard_writes: Arc<Mutex<ClipboardWrites>>,
@@ -82,6 +84,7 @@ impl EventProxy {
         Self {
             title: Arc::new(Mutex::new(String::new())),
             bell_count: Arc::new(Mutex::new(0)),
+            events: Arc::new(Mutex::new(Vec::new())),
             response_buf: Arc::new(Mutex::new(Vec::new())),
             color_requests: Arc::new(Mutex::new(Vec::new())),
             clipboard_writes: Arc::new(Mutex::new(ClipboardWrites::default())),
@@ -91,8 +94,43 @@ impl EventProxy {
     }
 }
 
+/// One kind of event the engine sent to its app, and how often. Its contents stay out.
+#[napi(object)]
+#[derive(Clone)]
+pub struct JsEngineEvent {
+    pub name: String,
+    pub count: u32,
+}
+
+/// Takes a `Debug` text up to its first "(", so a long reply or clipboard text is never written out.
+struct EventName(String);
+
+impl std::fmt::Write for EventName {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        match text.split_once('(') {
+            Some((name, _)) => {
+                self.0.push_str(name);
+                Err(std::fmt::Error)
+            }
+            None => {
+                self.0.push_str(text);
+                Ok(())
+            }
+        }
+    }
+}
+
 impl EventListener for EventProxy {
     fn send_event(&self, event: Event) {
+        // The name comes from the engine, so an event this adapter has no use for, or doesn't know yet, is listed too.
+        let mut name = EventName(String::new());
+        let _ = std::fmt::Write::write_fmt(&mut name, format_args!("{event:?}"));
+        let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
+        match events.iter_mut().find(|held| held.name == name.0) {
+            Some(held) => held.count = held.count.saturating_add(1),
+            None => events.push(JsEngineEvent { name: name.0, count: 1 }),
+        }
+        drop(events);
         match event {
             Event::Title(t) => {
                 if let Ok(mut title) = self.title.lock() {
@@ -160,8 +198,7 @@ thread_local! {
     static CAPTURE: RefCell<Option<Vec<JsUnhandledSequence>>> = const { RefCell::new(None) };
 }
 
-/// Collects vte's own `[unhandled osc_dispatch]` debug record. alacritty_terminal hands every OSC it does not
-/// implement to vte's Performer, which logs the raw parameters; this reads the first parameter as the code.
+/// Collects the debug records in which vte and alacritty_terminal say what they refuse (`refused`).
 struct UnhandledLog;
 
 impl log::Log for UnhandledLog {
@@ -173,18 +210,13 @@ impl log::Log for UnhandledLog {
         if record.level() != log::Level::Debug {
             return;
         }
-        let Some(code) = parse_unhandled_osc(&record.args().to_string()) else {
+        let Some((kind, code)) = refused(&record.args().to_string()) else {
             return;
         };
-        // vte calls its unhandled() from inside the arms for these codes too (a bad parameter, say OSC 10;notacolor),
-        // and a code the engine dispatches is not unknown to it. Only a code outside every arm may be reported (#45555).
-        if is_handled_osc(&code) {
-            return;
-        }
         CAPTURE.with(|slot| {
             if let Some(sink) = slot.borrow_mut().as_mut() {
                 sink.push(JsUnhandledSequence {
-                    kind: "osc".to_string(),
+                    kind: kind.to_string(),
                     code,
                 });
             }
@@ -228,7 +260,7 @@ fn install_unhandled_logger() {
             log::set_max_level(log::LevelFilter::Debug);
         }
         // A changed log wording, or a logger that could not be installed, would leave every report empty and read as
-        // "nothing unknown": feed one code no vte version handles to a throwaway engine, and remember whether it came
+        // "nothing unknown": feed a throwaway engine one refused sequence of each kind, and remember whether all came
         // back (#45555). The terminal paths throw instead of answering an empty list when this fails.
         CANARY.store(
             if installed && canary_collects() { 1 } else { 2 },
@@ -237,22 +269,54 @@ fn install_unhandled_logger() {
     });
 }
 
-/// True when a throwaway engine's unhandled OSC 1234567 reaches the collector through the engine's own log record.
+/// True when an OSC, a CSI and an attribute a throwaway engine refuses all reach the collector through its own log.
 fn canary_collects() -> bool {
-    const CANARY_CODE: &str = "1234567";
     let proxy = EventProxy::new();
     let size = TermSize { cols: 1, rows: 1 };
     let mut term = Term::new(Config::default(), &size, proxy);
     let mut processor: Processor = Processor::new();
     let previous = CAPTURE.with(|slot| slot.borrow_mut().replace(Vec::new()));
-    for byte in b"\x1b]1234567;canary\x07" {
+    for byte in b"\x1b]1234567;canary\x07\x1b[12345 ~\x1b[5m" {
         processor.advance(&mut term, &[*byte]);
     }
     let collected = CAPTURE
         .with(|slot| slot.borrow_mut().take())
         .unwrap_or_default();
     CAPTURE.with(|slot| *slot.borrow_mut() = previous);
-    collected.iter().any(|entry| entry.code == CANARY_CODE)
+    collected.iter().map(|entry| entry.code.as_str()).eq(["1234567", " 12345~", "5m"])
+}
+
+/// What a debug record says the engine refused, as (kind, code). None for every other record.
+fn refused(message: &str) -> Option<(&'static str, String)> {
+    if let Some(code) = parse_unhandled_osc(message) {
+        // vte calls its unhandled() from inside the arms for these codes too (a bad parameter, say OSC 10;notacolor),
+        // and a code the engine dispatches is not unknown to it. Only a code outside every arm may be reported (#45555).
+        return (!is_handled_osc(&code)).then_some(("osc", code));
+    }
+    // vte passes these three attributes on, and alacritty_terminal keeps none of them.
+    let attribute = match message {
+        "Term got unhandled attr: BlinkSlow" => "5m",
+        "Term got unhandled attr: BlinkFast" => "6m",
+        "Term got unhandled attr: CancelBlink" => "25m",
+        _ => return parse_unhandled_csi(message).map(|code| ("csi", code)),
+    };
+    Some(("csi", attribute.to_string()))
+}
+
+/// `[Unhandled CSI] action='x', params=[2], intermediates=[42]` -> "*2x": intermediates, parameters, final byte, as the
+/// libvterm and vt100-rust adapters write it. The parameters stay in: vte also refuses a command it knows for one of
+/// them, and then exactly that one is named.
+fn parse_unhandled_csi(message: &str) -> Option<String> {
+    let rest = message.strip_prefix("[Unhandled CSI] action='")?;
+    let (action, rest) = rest.split_once("', params=[")?;
+    let (params, intermediates) = rest.split_once("], intermediates=[")?;
+    let mut code = String::new();
+    for byte in intermediates.strip_suffix(']')?.split(", ").filter(|byte| !byte.is_empty()) {
+        code.push(char::from(byte.parse::<u8>().ok()?));
+    }
+    code.push_str(params);
+    code.push_str(action);
+    Some(code)
 }
 
 /// `[unhandled osc_dispatch]: [['7','1','0'],[],] at line 1341` -> "710".
@@ -894,13 +958,19 @@ impl AlacrittyTerminal {
         format!("osc52={:?}", self.osc52)
     }
 
-    /// Every OSC the engine's own parser reported unhandled, in feed order, each code once. Throws when the
+    /// Every event the engine sent to its app since the start: what a command leaves out here, the app never hears.
+    #[napi]
+    pub fn get_engine_events(&self) -> Vec<JsEngineEvent> {
+        self.proxy.events.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Every OSC and CSI the engine itself reported unhandled, in feed order, each code once. Throws when the
     /// collector's canary did not come back: an empty list would otherwise read as "nothing unknown" (#45555).
     #[napi]
     pub fn get_unhandled_sequences(&self) -> Result<Vec<JsUnhandledSequence>> {
         if CANARY.load(Ordering::Relaxed) == 2 {
             return Err(Error::from_reason(
-                "alacritty backend: the unhandled-OSC log collector was not installed or its canary was not collected",
+                "alacritty backend: the unhandled-sequence log collector was not installed or its canary was not collected",
             ));
         }
         Ok(self
