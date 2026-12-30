@@ -269,6 +269,7 @@ interface HyperlinkExtension {
 // OSC parser metadata (extension name "osc-metadata")
 interface OscMetadataExtension {
   getUnhandledSequences?(): readonly { readonly kind: "osc" | "csi"; readonly code: string }[]
+  getEngineEvents?(): readonly { readonly name: string; readonly count: number }[]
   getCwd(): string | null
   getNotifications(): readonly string[]
 }
@@ -336,6 +337,14 @@ A missing member is missing evidence; an empty report decides nothing. A report
 can witness a state feature the library did not handle, while a delivery feature
 can succeed through that same callback. Recording the callback does not create
 library state or change how the library handles the sequence.
+
+Alacritty and WezTerm answer it from the engine's own log, in the same notation: `*2x` for `CSI 2 * x`, ` 9p` for
+`CSI 9 SP p`, and on Alacritty `5m` for blink, which it parses and drops. Each code appears once. The parameters stay
+in because an engine can refuse one value of a command it knows. Reading throws when the log can't be read.
+
+Alacritty also has `getEngineEvents()`: every event the engine sent to its app since the start, as `{ name, count }`
+under the engine's own names, such as `Title` or `MouseCursorDirty`, without contents. A command that changes nothing
+you can read and adds no event here never reaches the app.
 
 Kitty exposes the same getter from its native diagnostic-parser error rows, separately
 from host delivery. Its message parser is pinned to 0.49.2; unmatched messages and other

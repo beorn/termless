@@ -265,7 +265,7 @@ thread_local! {
     static CAPTURE: RefCell<Option<Vec<JsUnhandledSequence>>> = const { RefCell::new(None) };
 }
 
-/// Collects the engine's own `Unhandled OSC <code> <params>` warning (performer.rs, osc_dispatch).
+/// Collects the warnings in which the engine says what it refuses (performer.rs; `refused`).
 struct UnhandledLog;
 
 impl log::Log for UnhandledLog {
@@ -277,19 +277,13 @@ impl log::Log for UnhandledLog {
         if record.level() != log::Level::Warn {
             return;
         }
-        let Some(code) = parse_unhandled_osc(&record.args().to_string()) else {
+        let Some((kind, code)) = refused(&record.args().to_string()) else {
             return;
         };
-        // The escape parser turns any parse error into Unspecified and the performer logs that as "Unhandled OSC", so a
-        // dispatched code with bad parameters (OSC 2 with no title, say) arrives here too. A code the engine dispatches
-        // is not unknown to it; only a code outside its OperatingSystemCommand table may be reported (#45555).
-        if is_handled_osc(&code) {
-            return;
-        }
         CAPTURE.with(|slot| {
             if let Some(sink) = slot.borrow_mut().as_mut() {
                 sink.push(JsUnhandledSequence {
-                    kind: "osc".to_string(),
+                    kind: kind.to_string(),
                     code,
                 });
             }
@@ -304,18 +298,16 @@ static LOGGER: Once = Once::new();
 /// 0 until the logger has been tried, 1 when it was installed and collected its canary, 2 when either failed.
 static CANARY: AtomicU8 = AtomicU8::new(0);
 
-/// The codes the escape parser turns into a named `OperatingSystemCommand` arm (tattoy-wezterm-escape-parser 0.1.0-1
-/// osc.rs `osc_entries!`). A dispatched code with bad parameters still becomes `Unspecified`, so its code alone cannot
-/// say the engine does not know the sequence. "l" and "L" are the Sun window/title forms; they carry no digits.
+/// The codes the escape parser has an arm for (tattoy-wezterm-escape-parser 0.1.0-1 osc.rs, `internal_parse`). One of
+/// them with bad parameters still becomes `Unspecified`, so its code alone cannot say the engine does not know the
+/// sequence. The parser also names 3, 5, 6, 46, 50 and 51, but refuses them all as "not impl". "l" and "L" are the Sun
+/// window/title forms; they carry no digits.
 fn is_handled_osc(code: &str) -> bool {
     matches!(
         code,
         "0" | "1"
             | "2"
-            | "3"
             | "4"
-            | "5"
-            | "6"
             | "7"
             | "8"
             | "9"
@@ -329,9 +321,6 @@ fn is_handled_osc(code: &str) -> bool {
             | "17"
             | "18"
             | "19"
-            | "46"
-            | "50"
-            | "51"
             | "52"
             | "104"
             | "105"
@@ -359,7 +348,7 @@ fn install_unhandled_logger() {
             log::set_max_level(log::LevelFilter::Warn);
         }
         // A changed log wording, or a logger that could not be installed, would leave every report empty and read as
-        // "nothing unknown": feed one code the engine has no arm for to a throwaway engine, and remember whether it
+        // "nothing unknown": feed a throwaway engine an OSC and a CSI it has no arm for, and remember whether both
         // came back (#45555). The terminal paths throw instead of answering an empty list when this fails.
         CANARY.store(
             if installed && canary_collects() { 1 } else { 2 },
@@ -368,9 +357,8 @@ fn install_unhandled_logger() {
     });
 }
 
-/// True when a throwaway engine's unhandled OSC 1234567 reaches the collector through the engine's own log record.
+/// True when an OSC and a CSI a throwaway engine refuses both reach the collector through its own log.
 fn canary_collects() -> bool {
-    const CANARY_CODE: &str = "1234567";
     let config = Arc::new(HeadlessConfig { scrollback: 0, as_shipped: false });
     let mut term = Terminal::new(
         terminal_size(1, 1, 0, 0),
@@ -380,12 +368,36 @@ fn canary_collects() -> bool {
         Box::new(SharedWriter::new()),
     );
     let previous = CAPTURE.with(|slot| slot.borrow_mut().replace(Vec::new()));
-    term.advance_bytes(b"\x1b]1234567;canary\x07");
+    term.advance_bytes(b"\x1b]1234567;canary\x07\x1b[12345 ~");
     let collected = CAPTURE
         .with(|slot| slot.borrow_mut().take())
         .unwrap_or_default();
     CAPTURE.with(|slot| *slot.borrow_mut() = previous);
-    collected.iter().any(|entry| entry.code == CANARY_CODE)
+    collected.iter().map(|entry| entry.code.as_str()).eq(["1234567", " 12345~"])
+}
+
+/// What a warning says the engine refused, as (kind, code). None for every other warning.
+fn refused(message: &str) -> Option<(&'static str, String)> {
+    if let Some(code) = parse_unhandled_osc(message) {
+        // The escape parser turns any parse error into Unspecified and the performer logs that as "Unhandled OSC", so a
+        // dispatched code with bad parameters (OSC 2 with no title, say) arrives here too. A code the engine dispatches
+        // is not unknown to it; only a code it has no arm for may be reported (#45555).
+        return (!is_handled_osc(&code)).then_some(("osc", code));
+    }
+    parse_unhandled_csi(message).map(|code| ("csi", code))
+}
+
+/// `unknown unspecified CSI: "2*x"` -> "*2x": markers and intermediates, parameters (0 for none), final byte, as the
+/// libvterm and vt100-rust adapters write it. The parameters stay in: the parser also refuses a command it knows for
+/// one of them, and then exactly that one is named.
+fn parse_unhandled_csi(message: &str) -> Option<String> {
+    let quoted = message.strip_prefix("unknown unspecified CSI: \"")?.strip_suffix('"')?;
+    let mut body = quoted.replace("\\\"", "\"");
+    let last = body.pop()?;
+    let (params, mut code): (String, String) = body.chars().partition(|ch| matches!(ch, '0'..=';'));
+    code.push_str(if params.is_empty() { "0" } else { &params });
+    code.push(last);
+    Some(code)
 }
 
 /// `Unhandled OSC  710 payload` -> "710" (the engine writes a space before every parameter).
@@ -981,13 +993,13 @@ impl WeztermTerminal {
         Ok(state.window.clone())
     }
 
-    /// Every OSC the engine's own parser reported unhandled, in feed order, each code once. Throws when the
+    /// Every OSC and CSI the engine itself reported unhandled, in feed order, each code once. Throws when the
     /// collector's canary did not come back: an empty list would otherwise read as "nothing unknown" (#45555).
     #[napi]
     pub fn get_unhandled_sequences(&self) -> Result<Vec<JsUnhandledSequence>> {
         if CANARY.load(Ordering::Relaxed) == 2 {
             return Err(Error::from_reason(
-                "wezterm backend: the unhandled-OSC log collector was not installed or its canary was not collected",
+                "wezterm backend: the unhandled-sequence log collector was not installed or its canary was not collected",
             ));
         }
         Ok(self
