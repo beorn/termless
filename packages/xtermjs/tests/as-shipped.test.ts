@@ -6,7 +6,7 @@
  * @testonly none
  */
 import xterm from "@xterm/headless"
-import { expect, test, vi } from "vitest"
+import { expect, onTestFinished, test, vi } from "vitest"
 import { createTerminal } from "../../../src/terminal/terminal.ts"
 import { createXtermBackend } from "../src/backend.ts"
 
@@ -62,7 +62,17 @@ test.each([
   expect(adapter(bytes, false, narrowTo)).not.toEqual(library)
 })
 
-test("asShipped calls the public xterm.js reset method", ({ onTestFinished }) => {
+test.each([true, false])("DECSCUSR sets and clears the parser cursor shape (asShipped=%s)", (asShipped) => {
+  const backend = createXtermBackend({ ...size, asShipped })
+  onTestFinished(backend.destroy)
+  const style = (value: number) => {
+    backend.feed(new TextEncoder().encode(`\x1b[${value} q`))
+    return backend.getCursor().style
+  }
+  expect(backend.getCursor().style).toBeNull()
+  expect([style(2), style(6), style(4), style(5), style(0)]).toEqual(["block", "beam", "underline", "beam", null])
+})
+test("asShipped calls the public xterm.js reset method", () => {
   const backend = createXtermBackend({ ...size, asShipped: true })
   onTestFinished(backend.destroy)
   backend.feed(new TextEncoder().encode("hello"))

@@ -54,6 +54,7 @@ interface XtermInternalCore {
   readonly _inputHandler?: XtermInternalInputHandler
   readonly coreService?: {
     readonly isCursorHidden?: unknown
+    readonly decPrivateModes?: { readonly cursorStyle?: unknown }
     onData?(listener: (data: string) => void): XtermInternalDisposable
     onBinary?(listener: (data: string) => void): XtermInternalDisposable
   }
@@ -275,6 +276,16 @@ export function createXtermBackend(
       throw new Error("xterm.js headless cursor visibility state is unavailable (_core.coreService.isCursorHidden)")
     }
     return !hidden
+  }
+  function cursorStyle(t: XTerminal): Cursor["style"] {
+    // DECSCUSR changes the parser's override. The configured cursor option stays unchanged.
+    const modes = coreOf(t).coreService?.decPrivateModes
+    if (!modes || !("cursorStyle" in modes)) throw new Error("xterm.js headless cursor style state is unavailable")
+    const style = modes.cursorStyle
+    if (style === undefined) return null
+    if (style === "bar") return "beam"
+    if (style === "block" || style === "underline") return style
+    throw new Error(`Unexpected xterm.js headless cursor style: ${String(style)}`)
   }
 
   function iconLabel(t: XTerminal): string {
@@ -774,7 +785,7 @@ export function createXtermBackend(
       // oxlint-disable-next-line typescript/no-deprecated -- Legacy cursor alias required by TerminalBackend.
       y: t.buffer.active.cursorY,
       visible: cursorVisible(t),
-      style: null, // headless exposes no cursor-style readback; null reports it unknown, not "block".
+      style: cursorStyle(t),
     }
   }
 

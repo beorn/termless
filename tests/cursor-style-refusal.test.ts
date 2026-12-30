@@ -6,7 +6,7 @@
  */
 import { describe, test, expect, beforeAll } from "vitest"
 import { createVt100Backend } from "../packages/vt100/src/backend.ts"
-import { createXtermBackend } from "../packages/xtermjs/src/backend.ts"
+import { createVt220Backend } from "../packages/vt220/src/backend.ts"
 import { createGhosttyBackend, initGhostty } from "../packages/ghostty/src/backend.ts"
 import type { TerminalBackend } from "../src/terminal/types.ts"
 
@@ -18,7 +18,7 @@ beforeAll(async () => {
 
 const readers: [string, () => TerminalBackend][] = [
   ["vt100", () => createVt100Backend()],
-  ["xterm", () => createXtermBackend()],
+  ["vt220", () => createVt220Backend()],
   ["ghostty", () => createGhosttyBackend(undefined, ghostty)],
 ]
 
