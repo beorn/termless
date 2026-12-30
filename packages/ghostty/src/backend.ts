@@ -806,14 +806,15 @@ export function createGhosttyBackend(
       if (code !== undefined) report.push({ kind: "osc", code })
       // Ghostty web 0.4.0 omits parameters from this P warning, including for CSI 1#P.
       // The consumer binds its own feed and exact one-entry delta; do not invent #0P.
-      if (warning.message === "warning(stream): ignoring unimplemented CSI P with intermediates: #") {
-        report.push({ kind: "csi", code: "#P" })
+      const refused = /^warning\(stream\): ignoring unimplemented CSI (.) with intermediates: (.+)$/.exec(
+        warning.message,
+      )
+      if (refused) {
+        report.push({ kind: "csi", code: `${refused[2]}${refused[1]}` })
       } else if (warning.message === "warning(stream): unimplemented CSI action: ESC [ # {  } Q") {
         report.push({ kind: "csi", code: "#Q" })
       } else if (warning.message === "warning(stream): unimplemented CSI action: ESC [ * { 2 } x") {
         report.push({ kind: "csi", code: "*2x" })
-      } else if (warning.message === "warning(stream): ignoring unimplemented CSI p with intermediates:  ") {
-        report.push({ kind: "csi", code: " p" })
       }
     }
     return report

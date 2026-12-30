@@ -1117,4 +1117,50 @@ describe.skipIf(nativeBuildError !== null)("Ghostty native unknown-sequence capt
       backend.destroy()
     }
   })
+
+  test.each([false, true])("names what Ghostty reads and refuses only in its log, as shipped: %s", (asShipped) => {
+    const size = { cols: 80, rows: 24 }
+    const [one, other] = [createGhosttyNativeBackend(size), createGhosttyNativeBackend(size)]
+    try {
+      for (const backend of [one, other]) backend.init({ ...size, asShipped })
+      const feed = (text: string) => one.feed(new TextEncoder().encode(text))
+      feed("\x1b]2;known\x07\x1b[!p\x1b[1 q\x1b]4;0;?\x07")
+      expect(one.getUnhandledSequences(), "known commands").toEqual([])
+      feed("\x1b[9 p\x1b[9%p\x1b]3008;start=x\x1b\\")
+      const refused = [
+        { kind: "csi", code: " p" },
+        { kind: "csi", code: "%p" },
+        { kind: "osc", code: "3008" },
+      ]
+      expect(one.getUnhandledSequences()).toEqual(refused)
+      expect(other.getUnhandledSequences(), "another terminal's log").toEqual([])
+    } finally {
+      one.destroy()
+      other.destroy()
+    }
+  })
+
+  test.each([false, true])("hands OSC 5 over and does nothing with it, as shipped: %s", (asShipped) => {
+    const size = { cols: 80, rows: 24 }
+    const backend = createGhosttyNativeBackend(size)
+    try {
+      backend.init({ ...size, asShipped })
+      let reply = ""
+      backend.onResponse = (data) => (reply += new TextDecoder().decode(data))
+      const feed = (text: string) => backend.feed(new TextEncoder().encode(text))
+      const count = (name: string) => backend.getEngineEvents().find((event) => event.name === name)?.count ?? 0
+      feed("\x1b]4;0;?\x07")
+      expect([reply.startsWith("\x1b]4;0;rgb:"), count("color_operation"), count("color_operation.special")]).toEqual([
+        true,
+        1,
+        0,
+      ])
+      reply = ""
+      feed("\x1b]5;0;rgb:12/34/56\x07\x1b]5;0;?\x07\x1b]105\x07")
+      expect([reply, count("color_operation"), count("color_operation.special")]).toEqual(["", 4, 3])
+      expect(backend.getUnhandledSequences()).toEqual([])
+    } finally {
+      backend.destroy()
+    }
+  })
 })

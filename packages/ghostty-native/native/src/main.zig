@@ -21,6 +21,38 @@ const StreamAction = ghostty.StreamAction;
 const point = ghostty.point;
 const size = ghostty.size;
 
+// ─── Ghostty's own log ──────────────────────────────────
+
+pub const std_options: std.Options = .{
+    .log_scope_levels = &.{.{ .scope = .stream, .level = .debug }},
+    .logFn = readLog,
+};
+
+threadlocal var reading: ?*ResponseHandler = null;
+
+fn readLog(
+    comptime level: std.log.Level,
+    comptime scope: @TypeOf(.enum_literal),
+    comptime format: []const u8,
+    args: anytype,
+) void {
+    if (scope != .stream) return std.log.defaultLog(level, scope, format, args);
+    const csi = "ignoring unimplemented CSI ";
+    if (comptime std.mem.startsWith(u8, format, csi) and std.mem.endsWith(u8, format, " with intermediates: {s}")) {
+        const handler = reading orelse return;
+        var code: [8]u8 = undefined;
+        handler.noteUnhandled("csi", std.fmt.bufPrint(&code, "{s}{c}", .{ args[0], format[csi.len] }) catch return);
+    } else if (comptime std.mem.eql(u8, format, "unimplemented OSC callback: {}")) {
+        const handler = reading orelse return;
+        handler.noteUnhandled("osc", switch (args[0]) {
+            .hierarchical_context => "3008",
+            .kitty_text_sizing => "66",
+            .kitty_desktop_notification => "99",
+            else => return,
+        });
+    }
+}
+
 // ─── Allocator ──────────────────────────────────────────
 
 var gpa: std.heap.DebugAllocator(.{}) = .init;
@@ -66,11 +98,18 @@ const ClipboardWrite = struct {
     payload: []const u8,
 };
 
-const UnhandledOsc = struct {
+const UnhandledSequence = struct {
+    kind: []const u8,
     code: []const u8,
 };
 
-const max_unhandled_oscs = 4096;
+/// How often the engine called each action, and each colour request by what it asks about.
+const EngineEvents = struct {
+    actions: std.EnumArray(StreamAction.Tag, u32) = .initFill(0),
+    special_colors: u32 = 0,
+};
+
+const max_unhandled = 4096;
 
 const unknown_max_bytes = 4096;
 
@@ -88,8 +127,9 @@ const ResponseHandler = struct {
     toasts: *std.ArrayList(Toast),
     semantic_marks: *std.ArrayList(SemanticMark),
     clipboard_writes: *std.ArrayList(ClipboardWrite),
-    unhandled_oscs: *std.ArrayList(UnhandledOsc),
-    unhandled_oscs_truncated: *bool,
+    unhandled: *std.ArrayList(UnhandledSequence),
+    unhandled_truncated: *bool,
+    events: *EngineEvents,
     paste_selector: *?u8,
     cell_geometry: ?CellGeometry = null,
     /// Reply bytes not yet read by `readResponse`, in stream order.
@@ -140,21 +180,25 @@ const ResponseHandler = struct {
             .osc => |osc| osc,
             else => return,
         };
-        const number = oscNumberOf(osc.content) orelse return;
-        for (self.unhandled_oscs.items) |seen| {
-            if (std.mem.eql(u8, seen.code, number)) return;
+        self.noteUnhandled("osc", oscNumberOf(osc.content) orelse return);
+    }
+
+    /// Each refused command once, in the order they first came.
+    fn noteUnhandled(self: *ResponseHandler, kind: []const u8, code: []const u8) void {
+        for (self.unhandled.items) |seen| {
+            if (std.mem.eql(u8, seen.kind, kind) and std.mem.eql(u8, seen.code, code)) return;
         }
-        if (self.unhandled_oscs.items.len >= max_unhandled_oscs) {
-            self.unhandled_oscs_truncated.* = true;
+        if (self.unhandled.items.len >= max_unhandled) {
+            self.unhandled_truncated.* = true;
             return;
         }
-        const owned = allocator.dupe(u8, number) catch {
-            engine.semantic_failure = true;
+        const owned = allocator.dupe(u8, code) catch {
+            self.engine.semantic_failure = true;
             return;
         };
-        self.unhandled_oscs.append(allocator, .{ .code = owned }) catch {
+        self.unhandled.append(allocator, .{ .kind = kind, .code = owned }) catch {
             allocator.free(owned);
-            engine.semantic_failure = true;
+            self.engine.semantic_failure = true;
         };
     }
 
@@ -183,6 +227,20 @@ const ResponseHandler = struct {
         comptime action: StreamAction.Tag,
         value: StreamAction.Value(action),
     ) void {
+        self.events.actions.getPtr(action).* +|= 1;
+        if (action == .color_operation) {
+            var requests = value.requests.constIterator(0);
+            while (requests.next()) |request| switch (request.*) {
+                .set => |set| if (set.target == .special) {
+                    self.events.special_colors +|= 1;
+                },
+                .query, .reset => |target| if (target == .special) {
+                    self.events.special_colors +|= 1;
+                },
+                .reset_special => self.events.special_colors +|= 1,
+                .reset_palette => {},
+            };
+        }
         if (self.as_shipped) switch (action) {
             .semantic_prompt, .clipboard_contents, .progress_report, .show_desktop_notification => {},
             else => return self.engine.vt(action, value),
@@ -379,8 +437,9 @@ const TerminalHandle = struct {
     toasts: std.ArrayList(Toast),
     semantic_marks: std.ArrayList(SemanticMark),
     clipboard_writes: std.ArrayList(ClipboardWrite),
-    unhandled_oscs: std.ArrayList(UnhandledOsc),
-    unhandled_oscs_truncated: bool,
+    unhandled: std.ArrayList(UnhandledSequence),
+    unhandled_truncated: bool,
+    events: EngineEvents,
     paste_selector: ?u8,
 };
 
@@ -426,6 +485,7 @@ fn initModule(js: *napigen.JsContext, exports: napigen.napi_value) napigen.Error
     try js.setNamedProperty(exports, "getProgress", try js.createFunction(getProgress));
     try js.setNamedProperty(exports, "getToasts", try js.createFunction(getToasts));
     try js.setNamedProperty(exports, "getUnhandledSequences", try js.createFunction(getUnhandledSequences));
+    try js.setNamedProperty(exports, "getEngineEvents", try js.createFunction(getEngineEvents));
     try js.setNamedProperty(exports, "getScrollback", try js.createFunction(getScrollback));
     try js.setNamedProperty(exports, "scrollViewport", try js.createFunction(scrollViewport));
     try js.setNamedProperty(exports, "getDefaultColors", try js.createFunction(getDefaultColors));
@@ -458,8 +518,9 @@ fn initTerminal(options: Terminal.Options, as_shipped: bool) !*TerminalHandle {
     handle.toasts = .empty;
     handle.semantic_marks = .empty;
     handle.clipboard_writes = .empty;
-    handle.unhandled_oscs = .empty;
-    handle.unhandled_oscs_truncated = false;
+    handle.unhandled = .empty;
+    handle.unhandled_truncated = false;
+    handle.events = .{};
     handle.paste_selector = null;
     var stream_options: ResponseStream.Options = .{
         .allocator = allocator,
@@ -472,8 +533,9 @@ fn initTerminal(options: Terminal.Options, as_shipped: bool) !*TerminalHandle {
             .toasts = &handle.toasts,
             .semantic_marks = &handle.semantic_marks,
             .clipboard_writes = &handle.clipboard_writes,
-            .unhandled_oscs = &handle.unhandled_oscs,
-            .unhandled_oscs_truncated = &handle.unhandled_oscs_truncated,
+            .unhandled = &handle.unhandled,
+            .unhandled_truncated = &handle.unhandled_truncated,
+            .events = &handle.events,
             .paste_selector = &handle.paste_selector,
         },
     };
@@ -510,8 +572,8 @@ fn destroyTerminal(handle: *TerminalHandle) void {
     handle.semantic_marks.deinit(allocator);
     for (handle.clipboard_writes.items) |write| allocator.free(write.payload);
     handle.clipboard_writes.deinit(allocator);
-    for (handle.unhandled_oscs.items) |sequence| allocator.free(sequence.code);
-    handle.unhandled_oscs.deinit(allocator);
+    for (handle.unhandled.items) |sequence| allocator.free(sequence.code);
+    handle.unhandled.deinit(allocator);
     allocator.destroy(handle);
 }
 
@@ -528,6 +590,8 @@ fn feed(js: *napigen.JsContext, handle: *TerminalHandle, data_val: napigen.napi_
     var data_len: usize = 0;
     if (napi.napi_get_buffer_info(env, data_val, @ptrCast(&data_ptr), &data_len) == napi.napi_ok) {
         if (data_ptr) |ptr| {
+            reading = &handle.stream.handler;
+            defer reading = null;
             handle.stream.nextSlice(ptr[0..data_len]);
             return;
         }
@@ -542,6 +606,8 @@ fn feed(js: *napigen.JsContext, handle: *TerminalHandle, data_val: napigen.napi_
     if (napi.napi_get_typedarray_info(env, data_val, &typed_type, &typed_len, &typed_data, &typed_buf, &typed_offset) == napi.napi_ok) {
         if (typed_data) |ptr| {
             const bytes: [*]u8 = @ptrCast(ptr);
+            reading = &handle.stream.handler;
+            defer reading = null;
             handle.stream.nextSlice(bytes[0..typed_len]);
             return;
         }
@@ -549,6 +615,8 @@ fn feed(js: *napigen.JsContext, handle: *TerminalHandle, data_val: napigen.napi_
 
     // Fall back to string
     const str = try js.readString(data_val);
+    reading = &handle.stream.handler;
+    defer reading = null;
     handle.stream.nextSlice(str);
 }
 
@@ -1214,11 +1282,31 @@ const JsUnhandledSequence = struct {
     code: []const u8,
 };
 
+const JsEngineEvent = struct {
+    name: []const u8,
+    count: u32,
+};
+
+fn getEngineEvents(js: *napigen.JsContext, handle: *TerminalHandle) !napigen.napi_value {
+    var names: u32 = 0;
+    const arr = try js.createArrayWithLength(0);
+    for (std.enums.values(StreamAction.Tag)) |tag| {
+        const count = handle.events.actions.get(tag);
+        if (count == 0) continue;
+        try js.setElement(arr, names, try js.write(JsEngineEvent{ .name = @tagName(tag), .count = count }));
+        names += 1;
+    }
+    if (handle.events.special_colors > 0) {
+        try js.setElement(arr, names, try js.write(JsEngineEvent{ .name = "color_operation.special", .count = handle.events.special_colors }));
+    }
+    return arr;
+}
+
 fn getUnhandledSequences(js: *napigen.JsContext, handle: *TerminalHandle) !napigen.napi_value {
-    if (handle.unhandled_oscs_truncated) return error.UnknownSequenceListTruncated;
-    const arr = try js.createArrayWithLength(@intCast(handle.unhandled_oscs.items.len));
-    for (handle.unhandled_oscs.items, 0..) |sequence, index| {
-        try js.setElement(arr, @intCast(index), try js.write(JsUnhandledSequence{ .kind = "osc", .code = sequence.code }));
+    if (handle.unhandled_truncated) return error.UnknownSequenceListTruncated;
+    const arr = try js.createArrayWithLength(@intCast(handle.unhandled.items.len));
+    for (handle.unhandled.items, 0..) |sequence, index| {
+        try js.setElement(arr, @intCast(index), try js.write(JsUnhandledSequence{ .kind = sequence.kind, .code = sequence.code }));
     }
     return arr;
 }

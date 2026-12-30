@@ -145,7 +145,8 @@ interface NativeModule {
   getProgress(handle: NativeTerminalHandle): { reported: boolean; state: number; value: number }
   /** Every engine-emitted OSC 9/777 toast since createTerminal, in order; OSC 9's title is "". */
   getToasts(handle: NativeTerminalHandle): { title: string; body: string }[]
-  getUnhandledSequences?(handle: NativeTerminalHandle): { kind: "osc"; code: string }[]
+  getUnhandledSequences?(handle: NativeTerminalHandle): { kind: "osc" | "csi"; code: string }[]
+  getEngineEvents?(handle: NativeTerminalHandle): { name: string; count: number }[]
   getScrollback(handle: NativeTerminalHandle): NativeScrollback
   scrollViewport(handle: NativeTerminalHandle, delta: number): void
   getDefaultColors(handle: NativeTerminalHandle): NativeColors
@@ -302,7 +303,7 @@ export function createGhosttyNativeBackend(
   CellSemanticTypeExtension &
   MouseShapeExtension & { getClipboardState(): ClipboardState } & Pick<
     Required<OscMetadataExtension>,
-    "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences"
+    "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences" | "getEngineEvents"
   > {
   let asShipped = opts?.asShipped ?? false
   let handle: NativeTerminalHandle | null = null
@@ -672,16 +673,24 @@ export function createGhosttyNativeBackend(
     return native.getToasts(ensureHandle()).map((toast) => ({ title: toast.title, body: toast.body }))
   }
 
-  function getUnhandledSequences(): { readonly kind: "osc"; readonly code: string }[] {
+  function getUnhandledSequences(): { readonly kind: "osc" | "csi"; readonly code: string }[] {
     const native = loadGhosttyNative()
     if (typeof native.getUnhandledSequences !== "function") {
       throw new Error(
         "The loaded Ghostty native addon predates getUnhandledSequences; rebuild it:\n  cd packages/ghostty-native && bash build/build.sh",
       )
     }
-    return native
-      .getUnhandledSequences(ensureHandle())
-      .map((sequence) => ({ kind: "osc" as const, code: sequence.code }))
+    return native.getUnhandledSequences(ensureHandle()).map(({ kind, code }) => ({ kind, code }))
+  }
+
+  function getEngineEvents(): { readonly name: string; readonly count: number }[] {
+    const native = loadGhosttyNative()
+    if (typeof native.getEngineEvents !== "function") {
+      throw new Error(
+        "The loaded Ghostty native addon predates getEngineEvents; rebuild it:\n  cd packages/ghostty-native && bash build/build.sh",
+      )
+    }
+    return native.getEngineEvents(ensureHandle()).map(({ name, count }) => ({ name, count }))
   }
 
   const backend: TerminalBackend &
@@ -695,7 +704,7 @@ export function createGhosttyNativeBackend(
     CellSemanticTypeExtension &
     MouseShapeExtension & { getClipboardState(): ClipboardState } & Pick<
       Required<OscMetadataExtension>,
-      "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences"
+      "getCwd" | "getProgress" | "getToasts" | "getUnhandledSequences" | "getEngineEvents"
     > = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "ghostty-native",
@@ -726,6 +735,7 @@ export function createGhosttyNativeBackend(
     getProgress,
     getToasts,
     getUnhandledSequences,
+    getEngineEvents,
     getScrollback,
     scrollViewport,
     encodeKey,

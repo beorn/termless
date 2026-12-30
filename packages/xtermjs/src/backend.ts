@@ -164,6 +164,29 @@ function truecolorToRgb(value: number): Color {
 // Backend factory
 // ═══════════════════════════════════════════════════════
 
+const MAX_UNHANDLED = 4096
+
+interface UnknownSequence {
+  readonly kind: "osc" | "csi"
+  readonly code: string
+}
+
+/** The command in one of xterm.js's own "Unknown … code" log lines; an OSC has one line for each of its parts, the first counts. */
+function unknownSequence(message: string, detail: unknown): UnknownSequence | undefined {
+  if (typeof detail !== "object" || detail === null) return undefined
+  const { identifier, action, params } = detail as { identifier?: unknown; action?: unknown; params?: unknown }
+  if (message.startsWith("Unknown OSC code") && action === "START") return { kind: "osc", code: String(identifier) }
+  if (!message.startsWith("Unknown CSI code") || typeof identifier !== "string" || !Array.isArray(params))
+    return undefined
+  // [4, [3]] is 4:3, and a lone 0 is what xterm.js makes of a command without numbers.
+  const numbers = params.reduce<string>(
+    (sum, one: unknown) =>
+      Array.isArray(one) ? `${sum}:${one.join(":")}` : `${sum}${sum === "" ? "" : ";"}${String(one)}`,
+    "",
+  )
+  return { kind: "csi", code: `${identifier.slice(0, -1)}${numbers === "0" ? "" : numbers}${identifier.slice(-1)}` }
+}
+
 const DEFAULT_COLS = 80
 const DEFAULT_ROWS = 24
 
@@ -195,12 +218,13 @@ export function createXtermBackend(
   HyperlinkExtension &
   MouseEncodingExtension &
   AdapterSourcesExtension &
-  Pick<Required<OscMetadataExtension>, "getNotifications" | "getOsc777Payloads" | "getCwd"> {
+  Pick<Required<OscMetadataExtension>, "getNotifications" | "getOsc777Payloads" | "getCwd" | "getUnhandledSequences"> {
   let term: XTerminal | null = null
   let notificationHandler: { dispose(): void } | null = null
   let notifications: string[] = []
   let osc777Handler: { dispose(): void } | null = null
   let osc777Payloads: string[] = []
+  let unhandled: UnknownSequence[] = []
   let cwdHandler: { dispose(): void } | null = null
   let cwdPropertyHandler: { dispose(): void } | null = null
   let pixelReportHandler: { dispose(): void } | null = null
@@ -327,9 +351,25 @@ export function createXtermBackend(
     cwd = { value: null }
     const instanceCwd = cwd
 
+    unhandled = []
+    const instanceUnhandled = unhandled
+
     term = new Terminal({
       cols: options.cols,
       rows: options.rows,
+      // xterm.js names a command it doesn't know only in its own log; listening there changes nothing else.
+      logLevel: "debug",
+      logger: {
+        trace: () => {},
+        debug: (message, ...rest) => {
+          const sequence = unknownSequence(message, rest[0])
+          if (sequence && instanceUnhandled.length <= MAX_UNHANDLED) instanceUnhandled.push(sequence)
+        },
+        // xterm.js prints these three itself when no logger is given.
+        info: (message, ...rest) => console.info(`xterm.js: ${String(message)}`, ...rest),
+        warn: (message, ...rest) => console.warn(`xterm.js: ${String(message)}`, ...rest),
+        error: (message, ...rest) => console.error(`xterm.js: ${String(message)}`, ...rest),
+      },
       scrollback: options.scrollbackLimit ?? 1000,
       allowProposedApi: true,
       // Answer CSI 18t (text-area size in cells) — xterm.js has a default
@@ -999,7 +1039,10 @@ export function createXtermBackend(
     HyperlinkExtension &
     MouseEncodingExtension &
     AdapterSourcesExtension &
-    Pick<Required<OscMetadataExtension>, "getNotifications" | "getOsc777Payloads" | "getCwd"> = {
+    Pick<
+      Required<OscMetadataExtension>,
+      "getNotifications" | "getOsc777Payloads" | "getCwd" | "getUnhandledSequences"
+    > = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "xterm",
     init,
@@ -1015,6 +1058,13 @@ export function createXtermBackend(
     getCwd() {
       ensureTerm()
       return cwd.value
+    },
+    getUnhandledSequences() {
+      ensureTerm()
+      if (unhandled.length > MAX_UNHANDLED) {
+        throw new Error(`xterm.js backend: more than ${MAX_UNHANDLED} unknown commands; the list is cut off`)
+      }
+      return unhandled.map((sequence) => ({ ...sequence }))
     },
     feed,
     resize,

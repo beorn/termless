@@ -146,3 +146,19 @@ test("xterm.js only tells its host about a changed palette color, so asShipped r
   expect(colors(true)).toEqual([red, red])
   expect(colors(false)).not.toContainEqual(red)
 })
+
+test("getUnhandledSequences names the commands xterm.js doesn't know, and no others", () => {
+  const backend = createXtermBackend({ cols: 80, rows: 24, asShipped: true })
+  const feed = (text: string) => backend.feed(new TextEncoder().encode(text))
+  feed("\x1b]2;known\x07\x1b]4;0;?\x07\x1b[1 q\x1b[31mred")
+  expect(backend.getUnhandledSequences()).toEqual([])
+  feed("\x1b]5;0;?\x07\x1b]1234567;x\x07\x1b[9 p\x1b[4:3;5 ~\x1b[>1u")
+  expect(backend.getUnhandledSequences()).toEqual([
+    { kind: "osc", code: "5" },
+    { kind: "osc", code: "1234567" },
+    { kind: "csi", code: " 9p" },
+    { kind: "csi", code: " 4:3;5~" },
+    { kind: "csi", code: ">1u" },
+  ])
+  backend.destroy()
+})
