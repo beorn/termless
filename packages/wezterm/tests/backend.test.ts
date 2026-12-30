@@ -122,12 +122,7 @@ describe.skipIf(nativeBuildError !== null)(
       backend.feed(encode("\x1b[1;5;31mA\x1b[0m\x1b[2J\x1b[4 q\x1b[?25l\x1b]105;0\x07"))
       expect(read(), "blink, colours, erase, cursor shape, cursor hiding and OSC 105 are known").toEqual([])
       backend.feed(encode("\x1b[2*x\x1b[9 p\x1b[6;7;8;9 ~\x1b]5;0;?\x07"))
-      expect(read()).toEqual([
-        { kind: "csi", code: "*2x" },
-        { kind: "csi", code: " 9p" },
-        { kind: "csi", code: " 6;7;8;9~" },
-        { kind: "osc", code: "5" },
-      ])
+      expect(read().map(({ kind, code }) => kind + code)).toEqual(["csi*2x", "csi 9p", "csi 6;7;8;9~", "osc5"])
     })
 
     // Existing URI/blink tests never observe the distinct stored SGR 58/59 color.
