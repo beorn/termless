@@ -6,7 +6,7 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/libvterm/src/backend.ts",
-      blobOid: "7655ac8ece18bd22b562b925deeca9f389e34018",
+      blobOid: "55e08dac73e495a7e4f742630a92296c3804c459",
     },
     {
       path: "packages/libvterm/src/wasm-bindings.ts",

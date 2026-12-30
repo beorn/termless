@@ -495,6 +495,7 @@ export function createLibvtermBackend(
     const m = ensureInit()
     // Keep title/icon reset behavior without inventing an sb_clear callback.
     m.termless_vterm_screen_observe_props(0, cursorPropsPtr)
+    if (asShipped) return m.vterm_screen_reset(screen, 1)
     // Feed RIS (Reset to Initial State) escape sequence
     const ris = encoder.encode("\x1bc")
     const ptr = m._malloc(ris.length)

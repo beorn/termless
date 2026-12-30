@@ -6,7 +6,7 @@
  * @testonly none
  */
 import xterm from "@xterm/headless"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { createTerminal } from "../../../src/terminal/terminal.ts"
 import { createXtermBackend } from "../src/backend.ts"
 
@@ -60,6 +60,18 @@ test.each([
   const library = await original(bytes, narrowTo)
   expect(adapter(bytes, true, narrowTo)).toEqual(library)
   expect(adapter(bytes, false, narrowTo)).not.toEqual(library)
+})
+
+test("asShipped calls the public xterm.js reset method", ({ onTestFinished }) => {
+  const backend = createXtermBackend({ ...size, asShipped: true })
+  onTestFinished(backend.destroy)
+  backend.feed(new TextEncoder().encode("hello"))
+  expect(backend.getText()).toContain("hello")
+  using reset = vi.spyOn(xterm.Terminal.prototype, "reset")
+  backend.reset()
+  expect(reset).toHaveBeenCalledOnce()
+  expect(backend.getText().trim()).toBe("")
+  expect(backend.getCursor()).toMatchObject({ row: 0, col: 0 })
 })
 
 test("the library's own answers stay", async () => {

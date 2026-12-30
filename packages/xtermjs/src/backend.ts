@@ -540,6 +540,7 @@ export function createXtermBackend(
   function reset(): void {
     const t = ensureTerm()
     decoder = new TextDecoder()
+    if (asShipped) return t.reset()
     // RIS keeps this parser instance, including its public OSC callback histories.
     writeSync(t, "\x1bc")
     title = ""

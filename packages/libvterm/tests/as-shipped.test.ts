@@ -5,7 +5,7 @@
  * @consumer Terminfo's library results (#48916).
  * @testonly none
  */
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { createTerminal } from "../../../src/terminal/terminal.ts"
 import { createLibvtermBackend } from "../src/backend.ts"
 import { initLibvterm } from "../src/wasm-bindings.ts"
@@ -57,6 +57,21 @@ test.each([
   const data = new TextEncoder().encode(bytes)
   expect(adapter(data, true, narrowTo)).toEqual(original(data, narrowTo))
   expect(adapter(data, false, narrowTo)).not.toEqual(original(data, narrowTo))
+})
+
+test("asShipped calls libvterm's hard screen reset without feeding input", ({ onTestFinished }) => {
+  const backend = createLibvtermBackend(undefined, lib)
+  backend.init({ ...size, asShipped: true })
+  onTestFinished(backend.destroy)
+  backend.feed(new TextEncoder().encode("hello"))
+  expect(backend.getText()).toContain("hello")
+  using reset = vi.spyOn(lib, "vterm_screen_reset")
+  using write = vi.spyOn(lib, "vterm_input_write")
+  backend.reset()
+  expect(reset).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 1)
+  expect(write).not.toHaveBeenCalled()
+  expect(backend.getText().trim()).toBe("")
+  expect(backend.getCursor()).toMatchObject({ row: 0, col: 0 })
 })
 
 test("the library's own answers stay", () => {
