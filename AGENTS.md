@@ -81,12 +81,14 @@ _Fixed at the same time:_ peekaboo declared `@termless/xtermjs` as a peer depend
 Native input changes: stage libvterm build inputs, build its WASM pair and staged-subtree receipt, commit source/tests/artifacts with the hook enabled, then rebuild Rust on clean HEAD for its native receipt; an initial Rust receipt refusal before that commit is expected, and only the receipted addon is delivered.
 
 ```bash
-bun test                              # Run all tests
+bun run ci                            # Run all tests
 bun cli backend list                  # List backends and install status
 bun cli backend install [names...]    # Install or upgrade backends
 bun cli backend update                # Check upstream versions
 bun cli doctor                        # Health check installed backends
 ```
+
+The commit hook checks format, private paths and types, and runs only the tests beside the staged files. `bun run ci` runs all of them, and GitHub does after every push to main. Whoever submitted the change looks at that run and repairs a break the same day, above all after a change in `src/`: other packages use it, and the hook doesn't run their tests. A release runs all tests on exactly the released commit before it publishes (`.github/workflows/release.yml`).
 
 ### CI matrix
 

@@ -1,16 +1,18 @@
 #!/bin/sh
+# At a commit: format, private paths, types, and the tests beside the staged files.
+# GitHub runs all tests after every push to main; `bun run ci` runs them here.
 set -eu
 
-superproject=$(git rev-parse --show-superproject-working-tree)
-# CI's browser smoke needs the browser declared by the containing flake.
-# Its browser export is x86_64-linux only today; keep this platform case
-# aligned with that declaration when its platform coverage changes.
-case "$(uname -sm)" in
-  "Linux x86_64")
-    if [ -n "$superproject" ] && [ -f "$superproject/flake.nix" ]; then
-      exec nix develop --no-write-lock-file "$superproject#default" --command bun run ci
-    fi
-    ;;
-esac
+bun run fmt:check
+bun run check-private
+bun run typecheck
 
-exec bun run ci
+# A staged test runs itself, a file in packages/<name>/ runs that package's tests, any other file runs tests/.
+# adapter-sources knows the files of every adapter, so it always runs.
+beside=$(git diff --cached --name-only | sed -nE '
+  /\.md$/d
+  /^(docs|\.github)\//d
+  /\.test\.tsx?$/{p;d;}
+  s#^(packages/[^/]+)/.*#\1/tests#p; t
+  s#.*#tests#p' | sort -u)
+exec bun --bun vitest run $(git ls-files -- tests/adapter-sources.test.ts $beside | grep -E '\.test\.tsx?$')
