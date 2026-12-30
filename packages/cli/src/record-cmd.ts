@@ -42,6 +42,7 @@ import { resolveOutputTargets } from "./output-targets.ts"
 import { writeOutputs, type CapturedSession } from "./rec-writer.ts"
 import { createFrameGate } from "./frame-gate.ts"
 import { complain } from "./say.ts"
+import { shellLine } from "./shell-line.ts"
 import { snapshotTerminal, snapshotReadable } from "../../../src/terminal/snapshot.ts"
 import { CHROME_STYLES, isChromeStyle, chromeOptions, type ChromeStyle } from "../../../src/render/chrome.ts"
 import { createOsc8PassthroughGate } from "../../../src/terminal/escape-scans.ts"
@@ -1007,7 +1008,7 @@ export async function compatRecord(
 
   try {
     const result = await compatScreenshot({
-      cmd: command.join(" "),
+      cmd: shellLine(command),
       terminal: opts.terminal as (typeof COMPAT_TERMINALS)[number] | undefined,
       outputPath: opts.output?.[0],
       cols: opts.cols,

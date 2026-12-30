@@ -13,7 +13,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { execSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import type { TerminalBackend, TerminalOptions, TestTerminal } from "../terminal/types.ts"
 import { createTerminal } from "../terminal/terminal.ts"
 import { findPackageRoot } from "../package-root.ts"
@@ -141,11 +141,14 @@ function runBuildScript(pkgDir: string): void {
   if (!existsSync(buildScript)) return
   console.log(`  Building in ${pkgDir}...`)
   try {
-    execSync(`bash build/build.sh`, { cwd: pkgDir, stdio: "inherit" })
+    execFileSync("bash", ["build/build.sh"], { cwd: pkgDir, stdio: "inherit" })
   } catch {
     const flakeDir = findPackageRoot(dirname(fileURLToPath(import.meta.url)), "@termless/core")
     if (existsSync(join(flakeDir, "flake.nix"))) {
-      execSync(`nix develop ${flakeDir} --command bash build/build.sh`, { cwd: pkgDir, stdio: "inherit" })
+      execFileSync("nix", ["develop", flakeDir, "--command", "bash", "build/build.sh"], {
+        cwd: pkgDir,
+        stdio: "inherit",
+      })
     } else {
       throw new Error(`Build failed. Install dependencies or use the nix flake: nix develop`)
     }

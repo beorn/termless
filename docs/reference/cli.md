@@ -201,6 +201,9 @@ $ termless record --compat -- bun km view ~/Vault
 $ termless record --compat --terminal ghostty --cols 140 --rows 40 -o c.png -- bun km
 ```
 
+The program gets its words as you typed them. To run a shell line, name the shell:
+`-- bash -c 'cd app && bun start'`.
+
 Compat capture is macOS-only and needs a GUI session plus Screen Recording
 permission. For routine visual iteration use plain `record` (the resvg
 renderer) — the compat path is slow and pops a real window.
