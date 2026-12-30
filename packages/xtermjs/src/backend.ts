@@ -627,7 +627,7 @@ export function createXtermBackend(
     try {
       const lines = coreOf(t).buffer?.lines
       if (!lines || typeof lines.get !== "function") throw new Error("xterm.js internal line API is unavailable")
-      const internalLine = lines.get(row + t.buffer.active.baseY)
+      const internalLine = lines.get(row)
       if (!internalLine?._extendedAttrs) return {}
       const ext = internalLine._extendedAttrs[col]
       if (!ext) return {}

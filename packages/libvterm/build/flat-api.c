@@ -71,6 +71,8 @@ typedef struct {
   // write witness, so a write is graded from what libvterm handed over rather than from the read-back.
   TermlessOutputSink writes;
   VTermState *state;
+  int handover; // The app answers clipboard questions; we only note which selections were asked for.
+  int asked;
   char selection_buffer[4096];
 } TermlessSelectionHost;
 
@@ -101,6 +103,10 @@ static int selection_set(VTermSelectionMask mask, VTermStringFragment frag, void
 
 static int selection_query(VTermSelectionMask mask, void *user) {
   TermlessSelectionHost *host = user;
+  if (host->handover) {
+    host->asked |= mask;
+    return 1;
+  }
   if (!(mask & VTERM_SELECTION_CLIPBOARD) || host->output.failed) return 0;
   size_t encoded = host->clipboard.len / 3 * 4;
   if (encoded > TERMLESS_REPLY_LIMIT || host->output.len > TERMLESS_REPLY_LIMIT - encoded) {
@@ -164,6 +170,14 @@ int termless_vterm_output_read(TermlessOutputSink *sink, char *buf, int len) {
 // returns -1 once an allocation failure has lost a record.
 TermlessOutputSink *termless_vterm_selection_writes(TermlessOutputSink *sink) {
   return &((TermlessSelectionHost *)sink)->writes;
+}
+
+// libvterm itself never answers a clipboard question, it asks its host. After the first call we don't answer for the
+// host either. Returns every selection asked for since then, as a VTermSelectionMask.
+int termless_vterm_selection_handover(TermlessOutputSink *sink) {
+  TermlessSelectionHost *host = (TermlessSelectionHost *)sink;
+  host->handover = 1;
+  return host->asked;
 }
 
 void termless_vterm_output_detach(VTerm *vt, TermlessOutputSink *sink) {

@@ -180,6 +180,7 @@ type ClipboardWrite = { selector: string; payload: string; text?: string; decode
 
 /** VTermSelectionMask bits in libvterm's order (vterm.h): c, p, q, s, then cut buffers 0-7. */
 const SELECTION_LETTERS = "cpqs01234567"
+const selectionLetters = (mask: number) => [...SELECTION_LETTERS].filter((_, bit) => mask & (1 << bit)).join("")
 
 /**
  * The write log's records, [uint32 mask][uint32 len][len bytes] little-endian (build/flat-api.c), as the selector the
@@ -195,7 +196,7 @@ function clipboardWrites(log: Uint8Array): ClipboardWrite[] {
     const bytes = log.subarray(at + 8, at + 8 + length)
     if (bytes.length !== length) throw new Error(`libvterm clipboard write log ends inside a ${length}-byte record`)
     at += 8 + length
-    const selector = [...SELECTION_LETTERS].filter((_, bit) => mask & (1 << bit)).join("")
+    const selector = selectionLetters(mask)
     const payload = Buffer.from(bytes).toString("base64")
     try {
       writes.push({ selector, payload, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) })
@@ -290,6 +291,7 @@ export function createLibvtermBackend(
       destroy()
       throw new Error("libvterm output sink allocation failed")
     }
+    if (asShipped) module.termless_vterm_selection_handover(output)
 
     // Get screen and state handles
     screen = module.vterm_obtain_screen(vt)
@@ -756,7 +758,10 @@ export function createLibvtermBackend(
     OscMetadataExtension = {
     getAdapterSources: () => adapterDeclaration.sources,
     name: "libvterm",
-    getClipboardState: () => ({ writes: writes.map((write) => ({ ...write })) }),
+    getClipboardState: () => {
+      const asked = asShipped && output ? ensureInit().termless_vterm_selection_handover(output) : 0
+      return { writes: writes.map((write) => ({ ...write })), ...(asked && { pasteSelector: selectionLetters(asked) }) }
+    },
     init,
     destroy,
     feed,

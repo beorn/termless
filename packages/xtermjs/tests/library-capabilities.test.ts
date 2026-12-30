@@ -154,6 +154,20 @@ describe("xterm.js window operations (#45555)", () => {
   })
 })
 
+test("an underline keeps its form and color with history in front of it", () => {
+  const { feed, backend } = open({ cols: 20, rows: 4 })
+  try {
+    feed(`${"line\r\n".repeat(17)}\x1b[4:3;58:2::255:0:0mX`)
+    expect(backend.getCell(17, 0)).toMatchObject({
+      char: "X",
+      underline: "curly",
+      underlineColor: { r: 255, g: 0, b: 0 },
+    })
+  } finally {
+    backend.destroy()
+  }
+})
+
 describe("xterm.js column switch (#45555)", () => {
   test("DECCOLM moves between 80 and 132 columns only when setWinLines is on", () => {
     const plain = open({ cols: 120, rows: 30 })

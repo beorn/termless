@@ -6,15 +6,15 @@ export const adapterDeclaration = {
     },
     {
       path: "packages/libvterm/src/backend.ts",
-      blobOid: "55e08dac73e495a7e4f742630a92296c3804c459",
+      blobOid: "220820a3d396ec91bc14e44e1ca41d506421cab5",
     },
     {
       path: "packages/libvterm/src/wasm-bindings.ts",
-      blobOid: "3b978073c42aed6d43cd8005ed3a924fc48deeb6",
+      blobOid: "2581bb4a6896a1e798bc9b54083ac950f0d10db5",
     },
     {
       path: "packages/libvterm/wasm/libvterm.js",
-      blobOid: "5307346de664255376bc9565a0ac134a54777fac",
+      blobOid: "9040de781f32756bf07d0fef4df88991a09ced56",
     },
     {
       path: "src/terminal/key-mapping.ts",

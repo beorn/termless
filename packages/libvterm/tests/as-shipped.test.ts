@@ -1,6 +1,6 @@
 /**
- * @failure Our adapter switched on libvterm's second screen and re-wrapping and kept scrolled lines for it, so all three
- *   were counted as what the library does by itself.
+ * @failure Our adapter switched on libvterm's second screen and re-wrapping, kept scrolled lines for it and answered
+ *   clipboard questions for the app, so all four were counted as what the library does by itself.
  * @level l0
  * @consumer Terminfo's library results (#48916).
  * @testonly none
@@ -58,6 +58,24 @@ test.each([
   expect(adapter(data, true, narrowTo)).toEqual(original(data, narrowTo))
   expect(adapter(data, false, narrowTo)).not.toEqual(original(data, narrowTo))
 })
+
+test.each([
+  [true, "\x1b[0n", "c"],
+  [false, "\x1b]52;c;aGVsbG8=\x1b\\\x1b[0n", undefined],
+])(
+  "asShipped %s: libvterm hands a clipboard question to the app, only our default answers it",
+  (asShipped, replies, asked) => {
+    const backend = createLibvtermBackend({ asShipped }, lib)
+    createTerminal({ backend, ...size })
+    let seen = ""
+    backend.onResponse = (reply) => (seen += new TextDecoder().decode(reply))
+    backend.feed(new TextEncoder().encode("\x1b]52;c;aGVsbG8=\x07"))
+    expect(backend.getClipboardState!().pasteSelector).toBeUndefined()
+    backend.feed(new TextEncoder().encode("\x1b]52;c;?\x07\x1b[5n"))
+    expect([seen, backend.getClipboardState!().pasteSelector]).toEqual([replies, asked])
+    backend.destroy()
+  },
+)
 
 test("asShipped calls libvterm's hard screen reset without feeding input", ({ onTestFinished }) => {
   const backend = createLibvtermBackend(undefined, lib)
