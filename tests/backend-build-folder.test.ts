@@ -3,6 +3,7 @@
  * @level l2
  * @consumer `termless backend install` and `buildBackend` for backends built from source.
  * @testonly none
+ * @reach fs-walk vendor/termless/src/** vendor/termless/package.json vendor/termless/backends.json vendor/termless/node_modules/*
  */
 
 import { spawnSync } from "node:child_process"
