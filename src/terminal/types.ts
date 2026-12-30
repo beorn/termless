@@ -95,6 +95,8 @@ export interface ScrollbackState {
    * (rows `totalRows - screenRows` through `totalRows - 1`).
    */
   screenRows: number
+  /** Rows the alternate screen holds right now, also while it isn't shown. Zero means emptied. */
+  alternateRows?: number
   /** @deprecated REMOVING in unterm phase A4 — renamed to {@link ScrollbackState.viewportTop}. Kept required during the migration window. */
   viewportOffset: number
   /** @deprecated REMOVING in unterm phase A4 — renamed to {@link ScrollbackState.totalRows}. Kept required during the migration window. */

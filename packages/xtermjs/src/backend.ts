@@ -838,6 +838,7 @@ export function createXtermBackend(
       viewportTop: buf.viewportY,
       totalRows: buf.length,
       screenRows: t.rows,
+      alternateRows: t.buffer.alternate.length,
       // oxlint-disable-next-line typescript/no-deprecated -- Legacy scrollback alias required by TerminalBackend.
       viewportOffset: buf.viewportY,
       // oxlint-disable-next-line typescript/no-deprecated -- Legacy scrollback alias required by TerminalBackend.

@@ -72,6 +72,18 @@ test.each([true, false])("DECSCUSR sets and clears the parser cursor shape (asSh
   expect(backend.getCursor().style).toBeNull()
   expect([style(2), style(6), style(4), style(5), style(0)]).toEqual(["block", "beam", "underline", "beam", null])
 })
+test("the alternate row count tracks the inactive buffer immediately after leaving 1047", () => {
+  const backend = createXtermBackend({ ...size, asShipped: true })
+  onTestFinished(backend.destroy)
+  const rows = () => backend.getScrollback().alternateRows
+  expect(rows()).toBe(0)
+  backend.feed(new TextEncoder().encode("\x1b[?1047h\x1b[Hmarker"))
+  expect(backend.getText()).toContain("marker")
+  expect(rows()).toBe(size.rows)
+  backend.feed(new TextEncoder().encode("\x1b[?1047l"))
+  expect(rows()).toBe(0)
+})
+
 test("asShipped calls the public xterm.js reset method", () => {
   const backend = createXtermBackend({ ...size, asShipped: true })
   onTestFinished(backend.destroy)
