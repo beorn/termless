@@ -264,7 +264,7 @@ See [Backend Capabilities](/guide/backends) for the full feature matrix, per-bac
 
 Termless is part of the terminal tools ecosystem:
 
-- **[vterm.js](https://github.com/beorn/vterm)** — pure TypeScript terminal emulator (161/161 features on [terminfo.dev](https://terminfo.dev)), included as `@termless/vterm`
+- **[vterm.js](https://github.com/beorn/vterm)** — pure TypeScript terminal emulator ([terminfo.dev results](https://terminfo.dev/terminals/vterm-js)), included as `@termless/vterm`
 - **[vt100.js](https://github.com/beorn/vterm/tree/main/packages/vt100)** — VT220-era baseline emulator, included as `@termless/vt100`
 - **[terminfo.dev](https://terminfo.dev)** — terminal feature compatibility database, powered by Termless
 - **[Silvery](https://silvery.dev)** — React framework for terminal UIs (30+ components, incremental rendering)

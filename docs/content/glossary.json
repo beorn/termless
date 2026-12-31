@@ -122,7 +122,7 @@
   {
     "term": "createVtermBackend",
     "href": "/guide/backends",
-    "tooltip": "Factory for the vterm.js backend — full-featured TypeScript emulator with 100% terminfo.dev coverage"
+    "tooltip": "Factory for the vterm.js backend — pure TypeScript terminal emulator (https://terminfo.dev/terminals/vterm-js)"
   },
   {
     "term": "createGhosttyBackend",
@@ -250,7 +250,7 @@
   {
     "term": "vterm.js",
     "href": "https://www.npmjs.com/package/vterm.js",
-    "tooltip": "Full-featured modern terminal emulator in pure TypeScript — 100% terminfo.dev feature coverage",
+    "tooltip": "Pure TypeScript terminal emulator — see results at https://terminfo.dev/terminals/vterm-js",
     "external": true
   },
   {

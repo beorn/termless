@@ -38,12 +38,12 @@ No. Termless runs entirely headless with in-process terminal emulators. There is
 
 **Start with the default.** `@termless/test` ships with xterm.js, which covers most testing needs. If you need higher fidelity:
 
-| Backend                | When to use it                                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **xterm.js** (default) | General-purpose testing. Ships with `@termless/test`.                                                          |
-| **vterm.js**           | Full standards compliance. 100% [terminfo.dev](https://terminfo.dev) coverage. Best for conformance testing.   |
-| **Ghostty**            | Test against Ghostty's VT parser specifically.                                                                 |
-| **vt100**              | Zero native dependencies. Pure TypeScript. Good for environments where WASM or native modules are problematic. |
+| Backend                | When to use it                                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **xterm.js** (default) | General-purpose testing. Ships with `@termless/test`.                                                                            |
+| **vterm.js**           | Pure TypeScript emulator with zero native deps. See [vterm.js results on terminfo.dev](https://terminfo.dev/terminals/vterm-js). |
+| **Ghostty**            | Test against Ghostty's VT parser specifically.                                                                                   |
+| **vt100**              | Zero native dependencies. Pure TypeScript. Good for environments where WASM or native modules are problematic.                   |
 
 See [Backend Capabilities](/guide/backends) for a full feature comparison.
 
