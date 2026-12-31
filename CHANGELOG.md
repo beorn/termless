@@ -2,6 +2,10 @@
 
 ## 0.16.1 - 2026-12-30
 
+### Changed
+
+- The guides now start with npm and are corrected in 38 places.
+
 ### Fixed
 
 - `termless play -o demo.gif demo.tape` writes the GIF. It took the tape as a
