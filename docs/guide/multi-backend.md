@@ -234,8 +234,9 @@ Composed comparison saved: diff.png
 Text match: NO — output differs between backends
 ```
 
-Backends that aren't installed/built (e.g. `wezterm`, which needs a Rust
-build) are skipped with a warning — the comparison runs with whatever is ready.
+Backends that aren't installed/built (e.g. `wezterm` on a platform without a
+prebuilt binary, which needs a Rust build) are skipped with a warning — the
+comparison runs with whatever is ready.
 
 ### Programmatic API
 

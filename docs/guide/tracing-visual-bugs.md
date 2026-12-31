@@ -32,7 +32,7 @@ recorded alongside. Identical buffer states (by xxHash64) skip the PNG and recor
 
 ### Via the CLI
 
-Install `@termless/cli` (`npm install -D @termless/cli`) and run `npx termless` (or `bunx termless`). Substitute your own command after `--`:
+Install `@termless/cli` (`npm install -D @termless/cli node-pty` under Node — Bun doesn't need `node-pty`, install with `bun add -d @termless/cli` or run one-shot via `bunx --package @termless/cli termless …`). Substitute your own command after `--`:
 
 ::: code-group
 
@@ -45,7 +45,7 @@ npx termless record -o trace.tape --frames-dir ./my-trace -- <your-command>
 ```
 
 ```bash [bun]
-# .ttyz always includes frames
+# .ttyz always includes frames (after `bun add -d @termless/cli`)
 bunx termless record -o trace.ttyz -- <your-command>
 
 # .tape writes a .frames sidecar by default (override path with --frames-dir)

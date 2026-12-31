@@ -14,7 +14,7 @@ For the underlying mental model — the three tracks, the formats — see the
 
 ## Quick Start
 
-Install `@termless/cli` (`npm install -D @termless/cli` and run `npx termless`, or `bun add -d @termless/cli` and run `bunx termless`). Substitute your own command after `--`:
+Install `@termless/cli` (under Node, `npm install -D @termless/cli node-pty` and run `npx termless`; on Bun, `bun add -d @termless/cli` and `bunx termless`, or one-shot `bunx --package @termless/cli termless …` without `node-pty`). Substitute your own command after `--`:
 
 ::: code-group
 
@@ -26,7 +26,7 @@ npx termless record -- <your-command>
 npx termless record -o demos/ -- <your-command>
 
 # Play a recording back and render a GIF
-npx termless play -o demo.gif demo.tape
+npx termless play demo.tape -o demo.gif
 
 # Native recordings prefer commands, then disclose an io fallback
 npx termless play ./session.ttyz
@@ -39,7 +39,7 @@ npx termless compare demo.tape -b vterm,ghostty --mode side-by-side
 ```bash [bun]
 bunx termless record -- <your-command>
 bunx termless record -o demos/ -- <your-command>
-bunx termless play -o demo.gif demo.tape
+bunx termless play demo.tape -o demo.gif
 bunx termless compare demo.tape -b vterm,ghostty --mode side-by-side
 ```
 
@@ -188,32 +188,32 @@ npx termless record -o demo.gif -o demo.cast -- <your-command>
 
 ### Record options
 
-| Option                   | Description                                                                         | Default                                          |
-| ------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `-o, --output <path...>` | Output path — extension picks the format, trailing `/` a folder bundle (repeatable) | `out.gif`                                        |
-| `--renderer <kind>`      | Raster renderer: `swash`, `resvg`, `canvas`, `browser`, or `auto`                   | `auto`                                           |
-| `-t, --tape <commands>`  | Inline tape commands (scripted mode)                                                | --                                               |
-| `-b, --backend <name>`   | Terminal emulator backend                                                           | `ghostty` (live) / `vterm` (scripted tape, keys) |
-| `--cols <n>`             | Terminal columns                                                                    | `80`                                             |
-| `--rows <n>`             | Terminal rows                                                                       | `30`                                             |
-| `--scale <n>`            | Raster resolution multiplier for `.gif`/`.apng`/`.png` — `1` native, `2` retina     | `2`                                              |
-| `--timeout <ms>`         | Interactive duration cap; with `--keys` or `--wait-for`, wait bound                 | Unbounded interactive; `5000` for waits          |
-| `--keys <keys>`          | Comma-separated key names to press, then capture a still                            | --                                               |
-| `--wait-for <text>`      | Interactive: stop on text; `--keys`: wait before keys (default: `content`)          | --                                               |
-| `--text`                 | Print terminal text to stdout                                                       | off                                              |
-| `--raw`                  | Preserve terminal protocol responses (skip filtering)                               | off                                              |
-| `--show-keys`            | Overlay keystroke badges on image frames                                            | off                                              |
-| `--frames-dir <path>`    | Frame trace sidecar directory for `.tape` output                                    | `<tape>.frames`                                  |
-| `--no-frames`            | Do not write a `.frames` sidecar next to `.tape` output                             | off                                              |
-| `--theme <name>`         | Color theme for screenshots (e.g. `dracula`, `nord`, `monokai`)                     | --                                               |
-| `--chrome <style>`       | Window chrome on rendered output: `none`, `macos`, or `windows`                     | `none`                                           |
-| `--live-chrome <style>`  | Live preview chrome: `macos`, `windows`, or `none`                                  | `macos` (bare); follows `--chrome`               |
-| `--title <text>`         | Title text in the window chrome bar                                                 | the command                                      |
-| `--compat`               | Compat capture in a real desktop terminal app                                       | off                                              |
-| `--terminal <name>`      | Compat terminal app (with `--compat`)                                               | auto-detect                                      |
-| `--cwd <path>`           | Working directory for the recorded command (with `--compat`)                        | --                                               |
+| Option                   | Description                                                                         | Default                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `-o, --output <path...>` | Output path — extension picks the format, trailing `/` a folder bundle (repeatable) | `out.gif`                                                                  |
+| `--renderer <kind>`      | Raster renderer: `swash`, `resvg`, `canvas`, `browser`, or `auto`                   | `auto`                                                                     |
+| `-t, --tape <commands>`  | Inline tape commands (scripted mode)                                                | --                                                                         |
+| `-b, --backend <name>`   | Terminal emulator backend for scripted mode (`-t`/`--tape`, `--keys`)               | `vterm` (scripted); live always uses `ghostty` (needs `@termless/ghostty`) |
+| `--cols <n>`             | Terminal columns                                                                    | `80`                                                                       |
+| `--rows <n>`             | Terminal rows                                                                       | `30`                                                                       |
+| `--scale <n>`            | Raster resolution multiplier for `.gif`/`.apng`/`.png` — `1` native, `2` retina     | `2`                                                                        |
+| `--timeout <ms>`         | Interactive duration cap; with `--keys` or `--wait-for`, wait bound                 | Unbounded interactive; `5000` for waits                                    |
+| `--keys <keys>`          | Comma-separated key names to press, then capture a still                            | --                                                                         |
+| `--wait-for <text>`      | Interactive: stop on text; `--keys`: wait before keys (default: `content`)          | --                                                                         |
+| `--text`                 | Print terminal text to stdout                                                       | off                                                                        |
+| `--raw`                  | Preserve terminal protocol responses (skip filtering)                               | off                                                                        |
+| `--show-keys`            | Overlay keystroke badges on image frames                                            | off                                                                        |
+| `--frames-dir <path>`    | Frame trace sidecar directory for `.tape` output                                    | `<tape>.frames`                                                            |
+| `--no-frames`            | Do not write a `.frames` sidecar next to `.tape` output                             | off                                                                        |
+| `--theme <name>`         | Color theme for screenshots (e.g. `dracula`, `nord`, `monokai`)                     | --                                                                         |
+| `--chrome <style>`       | Window chrome on rendered output: `none`, `macos`, or `windows`                     | `none`                                                                     |
+| `--live-chrome <style>`  | Live preview chrome: `macos`, `windows`, or `none`                                  | `macos` (bare); follows `--chrome`                                         |
+| `--title <text>`         | Title text in the window chrome bar                                                 | the command                                                                |
+| `--compat`               | Compat capture in a real desktop terminal app                                       | off                                                                        |
+| `--terminal <name>`      | Compat terminal app (with `--compat`)                                               | auto-detect                                                                |
+| `--cwd <path>`           | Working directory for the recorded command (with `--compat`)                        | --                                                                         |
 
-A live recording uses `ghostty`, a scripted one (tape, keys) uses `vterm`; `-b` picks another. Other defaults yield a README-droppable artifact: `80×30`, ~12 fps, and a ~300-frame cap.
+A live recording always uses `ghostty` (install `@termless/ghostty` alongside `@termless/cli`); a scripted recording (`-t`/`--tape`, `--keys`) defaults to `vterm` (included with `@termless/cli`), or whatever `-b` names. Other defaults yield a README-droppable artifact: `80×30`, ~12 fps, and a ~300-frame cap.
 
 ## Play
 
@@ -225,16 +225,16 @@ npx termless play demo.tape
 npx termless play demo.cast
 
 # Generate a screenshot
-npx termless play -o screenshot.png demo.tape
+npx termless play demo.tape -o screenshot.png
 
 # Generate an animated GIF
-npx termless play -o demo.gif demo.tape
+npx termless play demo.tape -o demo.gif
 
 # Generate an animated SVG (CSS keyframes when >1 frame; static SVG for 1 frame)
-npx termless play -o demo.svg demo.tape
+npx termless play demo.tape -o demo.svg
 
 # Generate an APNG
-npx termless play -o demo.apng demo.tape
+npx termless play demo.tape -o demo.apng
 ```
 
 ### Play options

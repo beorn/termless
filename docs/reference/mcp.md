@@ -10,15 +10,18 @@ etc.) drive terminal sessions. The tools map onto the same
 [recording-domain verbs](../concepts/overview#the-four-verbs) the CLI uses — an
 agent **records** a session, then **views** it.
 
+Under Node.js, `start` spawns a PTY and requires `node-pty` alongside `@termless/cli` (`npm install -D @termless/cli node-pty`). Bun has built-in PTY support and does not need `node-pty`.
+
 ::: code-group
 
 ```bash [npm]
-npx -y --package @termless/cli termless mcp
-# or after `npm install -D @termless/cli`:
+npm install -D @termless/cli node-pty
 npx termless mcp
 ```
 
 ```bash [bun]
+bunx --package @termless/cli termless mcp
+# or after `bun add -d @termless/cli`:
 bunx termless mcp
 ```
 
@@ -31,12 +34,12 @@ Add to your Claude Code MCP configuration (the server registers itself as
 
 ::: code-group
 
-```json [npm (npx)]
+```json [npm (local install with node-pty)]
 {
   "mcpServers": {
     "termless": {
       "command": "npx",
-      "args": ["-y", "--package", "@termless/cli", "termless", "mcp"]
+      "args": ["termless", "mcp"]
     }
   }
 }
@@ -47,7 +50,7 @@ Add to your Claude Code MCP configuration (the server registers itself as
   "mcpServers": {
     "termless": {
       "command": "bunx",
-      "args": ["termless", "mcp"]
+      "args": ["--package", "@termless/cli", "termless", "mcp"]
     }
   }
 }

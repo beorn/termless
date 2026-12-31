@@ -40,10 +40,10 @@ $ termless record -o demo.cast -- my-app
 $ termless play demo.cast
 
 # Convert .cast to a GIF
-$ termless play -o demo.gif demo.cast
+$ termless play demo.cast -o demo.gif
 
 # Convert .cast to an animated SVG
-$ termless play -o demo.svg demo.cast
+$ termless play demo.cast -o demo.svg
 ```
 
 ## Reading `.cast` Files

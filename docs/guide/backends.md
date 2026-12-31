@@ -31,6 +31,9 @@ bunx termless backends
 
 # Check health of installed backends (version mismatches, missing deps)
 bunx termless doctor
+
+# One-shot without installing locally:
+bunx --package @termless/cli termless backends
 ```
 
 :::
@@ -54,21 +57,21 @@ Fast unit tests and high-fidelity terminal tests are different tools. Use in-mem
 
 Programmatic feature checks read [`term.backend.capabilities`](/api/backend#terminalcapabilities); each row below lists the corresponding `TerminalCapabilities` field name where applicable.
 
-| Capability (`TerminalCapabilities` field) | xterm.js              | Ghostty           | vt100          | vt220          | vterm.js       | Alacritty                  | WezTerm                     | Peekaboo       | vt100-rust     | libvterm                 | Ghostty Native               | Kitty                                |
-| ----------------------------------------- | --------------------- | ----------------- | -------------- | -------------- | -------------- | -------------------------- | --------------------------- | -------------- | -------------- | ------------------------ | ---------------------------- | ------------------------------------ |
-| **Truecolor (24-bit)** (`truecolor`)      | Yes                   | Yes               | No             | No             | Yes            | Yes                        | Yes                         | Yes            | Yes            | Yes                      | Yes                          | Yes                                  |
-| **Kitty keyboard** (`kittyKeyboard`)      | No                    | Yes               | No             | No             | Yes            | Yes                        | Yes                         | No             | No             | No                       | Yes                          | Yes                                  |
-| **Kitty graphics** (`kittyGraphics`)      | No                    | No                | No             | No             | No             | No                         | No                          | No             | No             | No                       | No                           | Yes                                  |
-| **Sixel** (`sixel`)                       | No                    | No                | No             | No             | Data only\*    | No                         | Yes                         | No             | No             | No                       | No                           | No                                   |
-| **OSC 8 hyperlinks** (`osc8Hyperlinks`)   | Yes                   | Yes               | No             | No             | Yes            | Yes                        | Yes                         | Yes            | No             | No                       | Yes                          | Yes                                  |
-| **Semantic prompts** (`semanticPrompts`)  | No                    | No                | No             | No             | Yes            | No                         | Yes                         | No             | No             | No                       | Yes                          | No                                   |
-| **Unicode** (`unicode`)                   | 15.1                  | 15.1              | 1.0            | 1.0            | 15.1           | 15.1                       | 15.1                        | 15.1           | 15.1           | 15.1                     | 15.1                         | 15.1                                 |
-| **Reflow on resize** (`reflow`)           | Yes                   | Yes               | No             | No             | Yes            | Yes                        | Yes                         | Yes            | No             | No                       | Yes                          | Yes                                  |
-| **Viewport scrolling**                    | Yes                   | No                | Yes            | Yes            | Yes            | Yes                        | Yes                         | Yes            | Yes            | Yes                      | Yes                          | Yes                                  |
-| **OS-level screenshot**                   | No                    | No                | No             | No             | No             | No                         | No                          | Yes            | No             | No                       | No                           | No                                   |
-| **Native deps**                           | None                  | WASM              | None           | None           | None           | Rust (napi-rs)             | Rust (napi-rs)              | None           | Rust (napi-rs) | WASM (Emscripten)        | Zig (napigen)                | Installed Kitty + Python bridge      |
-| **Upstream**                              | `npm:@xterm/headless` | `npm:ghostty-web` | `npm:vt100.js` | `npm:vt220.js` | `npm:vterm.js` | `crate:alacritty_terminal` | `crate:tattoy-wezterm-term` | `npm:peekaboo` | `crate:vt100`  | `github:neovim/libvterm` | `github:ghostty-org/ghostty` | `github:kovidgoyal/kitty`            |
-| **Build requirement**                     | None                  | None              | None           | None           | None           | Rust toolchain             | Rust toolchain              | None           | Rust toolchain | Emscripten SDK           | Zig 0.15.2+                  | Kitty; Nix for metadata verification |
+| Capability (`TerminalCapabilities` field) | xterm.js              | Ghostty           | vt100          | vt220          | vterm.js       | Alacritty                        | WezTerm                          | Peekaboo       | vt100-rust                       | libvterm                 | Ghostty Native                          | Kitty                                |
+| ----------------------------------------- | --------------------- | ----------------- | -------------- | -------------- | -------------- | -------------------------------- | -------------------------------- | -------------- | -------------------------------- | ------------------------ | --------------------------------------- | ------------------------------------ |
+| **Truecolor (24-bit)** (`truecolor`)      | Yes                   | Yes               | No             | No             | Yes            | Yes                              | Yes                              | Yes            | Yes                              | Yes                      | Yes                                     | Yes                                  |
+| **Kitty keyboard** (`kittyKeyboard`)      | No                    | Yes               | No             | No             | Yes            | Yes                              | Yes                              | No             | No                               | No                       | Yes                                     | Yes                                  |
+| **Kitty graphics** (`kittyGraphics`)      | No                    | No                | No             | No             | No             | No                               | No                               | No             | No                               | No                       | No                                      | Yes                                  |
+| **Sixel** (`sixel`)                       | No                    | No                | No             | No             | Data only\*    | No                               | Yes                              | No             | No                               | No                       | No                                      | No                                   |
+| **OSC 8 hyperlinks** (`osc8Hyperlinks`)   | Yes                   | Yes               | No             | No             | Yes            | Yes                              | Yes                              | Yes            | No                               | No                       | Yes                                     | Yes                                  |
+| **Semantic prompts** (`semanticPrompts`)  | No                    | No                | No             | No             | Yes            | No                               | Yes                              | No             | No                               | No                       | Yes                                     | No                                   |
+| **Unicode** (`unicode`)                   | 15.1                  | 15.1              | 1.0            | 1.0            | 15.1           | 15.1                             | 15.1                             | 15.1           | 15.1                             | 15.1                     | 15.1                                    | 15.1                                 |
+| **Reflow on resize** (`reflow`)           | Yes                   | Yes               | No             | No             | Yes            | Yes                              | Yes                              | Yes            | No                               | No                       | Yes                                     | Yes                                  |
+| **Viewport scrolling**                    | Yes                   | No                | Yes            | Yes            | Yes            | Yes                              | Yes                              | Yes            | Yes                              | Yes                      | Yes                                     | Yes                                  |
+| **OS-level screenshot**                   | No                    | No                | No             | No             | No             | No                               | No                               | Yes            | No                               | No                       | No                                      | No                                   |
+| **Native deps**                           | None                  | WASM              | None           | None           | None           | Rust (napi-rs)                   | Rust (napi-rs)                   | None           | Rust (napi-rs)                   | WASM (Emscripten)        | Zig (napigen)                           | Installed Kitty + Python bridge      |
+| **Upstream**                              | `npm:@xterm/headless` | `npm:ghostty-web` | `npm:vt100.js` | `npm:vt220.js` | `npm:vterm.js` | `crate:alacritty_terminal`       | `crate:tattoy-wezterm-term`      | `npm:peekaboo` | `crate:vt100`                    | `github:neovim/libvterm` | `github:ghostty-org/ghostty`            | `github:kovidgoyal/kitty`            |
+| **Build requirement**                     | None                  | None              | None           | None           | None           | Prebuilt on Linux x64; else Rust | Prebuilt on Linux x64; else Rust | None           | Prebuilt on Linux x64; else Rust | None (prebuilt WASM)     | Prebuilt on Linux x64; else Zig 0.15.2+ | Kitty; Nix for metadata verification |
 
 \* `vterm.js` keeps raw Sixel DCS payloads via the optional `sixel-storage` extension, but does not draw Sixel graphics or compute image cell geometry; it has no Kitty graphics support.
 
@@ -130,13 +133,13 @@ const term = createTerminal({ backend: b })
 
 ### @termless/ghostty
 
-Uses Ghostty's VT parser via `ghostty-web` WASM. Ghostty is a modern GPU-accelerated terminal with strong standards compliance.
+Uses Ghostty's VT parser compiled to WebAssembly via `ghostty-web`.
 
 **Feature support:** [Ghostty results on terminfo.dev](https://terminfo.dev/terminals/ghostty) combine application and parser-backend results; no separate page isolates the WASM backend.
 
 - **Engine**: ghostty-web 0.4 (WebAssembly)
 - **Upstream**: `npm:ghostty-web`
-- **Best for**: Testing against a modern, standards-compliant parser. Verifying Kitty keyboard protocol support.
+- **Best for**: Testing against Ghostty's parser and verifying Kitty keyboard protocol support.
 - **Limitations**: WASM build does not support viewport scrolling or Kitty graphics. Read OSC titles with `getTitle()`; title push/pop is unimplemented.
 - **Install**: `npm install -D @termless/ghostty` or `npx termless backends install ghostty` (Bun: `bunx termless backends install ghostty`)
 
@@ -207,13 +210,13 @@ const term = createTerminal({ backend: b })
 
 ### @termless/vterm
 
-Full-featured TypeScript terminal emulator targeting 100% of the [terminfo.dev](https://terminfo.dev) feature matrix. Pure TypeScript, zero dependencies — the comprehensive counterpart to `@termless/vt100`.
+Pure TypeScript terminal emulator (`vterm.js`) with zero dependencies.
 
 **Feature support:** [vterm.js results on terminfo.dev](https://terminfo.dev/terminals/vterm-js).
 
 - **Engine**: vterm.js (pure TypeScript, zero deps)
 - **Upstream**: `npm:vterm.js`
-- **Best for**: Full-standards conformance testing — 100% terminfo.dev coverage, Kitty keyboard protocol, OSC 8 hyperlinks, semantic prompts (OSC 133/633), and the DEC private modes other in-memory backends skip.
+- **Best for**: Testing Kitty keyboard protocol, OSC 8 hyperlinks, semantic prompts (OSC 133/633), and DEC private modes in pure TypeScript without native or WASM dependencies.
 - **Limitations**: Keeps Sixel data through the optional `sixel-storage` extension, but does not draw Sixel graphics or compute image cell geometry; no Kitty graphics.
 - **Install**: `npm install -D @termless/vterm` or `npx termless backends install vterm` (Bun: `bunx termless backends install vterm`)
 
@@ -255,8 +258,8 @@ Uses Alacritty's `alacritty_terminal` crate via napi-rs native bindings. Alacrit
 - **Engine**: alacritty_terminal 0.26 (Rust via napi-rs)
 - **Upstream**: `crate:alacritty_terminal`
 - **Best for**: Testing against Alacritty's VT parser. Cross-checking reflow behavior.
-- **Limitations**: Requires Rust toolchain to build native bindings. Not available as prebuilt binaries yet.
-- **Install**: `npm install -D @termless/alacritty` or `npx termless backends install alacritty` (Bun: `bunx termless backends install alacritty`; requires Rust build)
+- **Limitations**: Ships a prebuilt binary on Linux x64; other platforms require a Rust toolchain to build the native binding.
+- **Install**: `npm install -D @termless/alacritty` or `npx termless backends install alacritty` (Bun: `bunx termless backends install alacritty`; ready on Linux x64, elsewhere needs Rust)
 
 ```typescript
 // Factory function (preferred — explicit, sync)
@@ -274,15 +277,15 @@ const term = createTerminal({ backend: b })
 
 ### @termless/wezterm
 
-Uses WezTerm's `wezterm-term` VT parser (via the `tattoy-wezterm-term` community fork crate) through napi-rs native bindings. WezTerm has the broadest feature set of any terminal emulator.
+Uses WezTerm's `wezterm-term` VT parser (via the `tattoy-wezterm-term` community fork crate) through napi-rs native bindings.
 
 **Feature support:** [WezTerm results on terminfo.dev](https://terminfo.dev/terminals/wezterm) combine application and parser-backend results; no separate page isolates this library.
 
 - **Engine**: `tattoy-wezterm-term` (fork of `wezterm-term`, Rust via napi-rs)
 - **Upstream**: `crate:tattoy-wezterm-term`
-- **Best for**: Testing sixel graphics support, semantic prompts, and the widest protocol coverage.
-- **Limitations**: Requires Rust toolchain to build native bindings. Not available as prebuilt binaries yet.
-- **Install**: `npm install -D @termless/wezterm` or `npx termless backends install wezterm` (Bun: `bunx termless backends install wezterm`; requires Rust build)
+- **Best for**: Testing sixel graphics support, semantic prompts, and Kitty keyboard protocol.
+- **Limitations**: Ships a prebuilt binary on Linux x64; other platforms require a Rust toolchain to build the native binding.
+- **Install**: `npm install -D @termless/wezterm` or `npx termless backends install wezterm` (Bun: `bunx termless backends install wezterm`; ready on Linux x64, elsewhere needs Rust)
 
 ```typescript
 // Factory function (preferred — explicit, sync)
@@ -331,8 +334,8 @@ Reference Rust implementation of VT100 terminal emulation. Uses the `vt100` Rust
 - **Engine**: vt100 0.18.1 (Rust via napi-rs)
 - **Upstream**: `crate:vt100`
 - **Best for**: Cross-validating the TypeScript vt100 backend. Finding disagreements between implementations. Reference conformance testing.
-- **Limitations**: Requires Rust toolchain. Similar feature set to the TypeScript vt100 backend (no reflow, no OSC 8).
-- **Install**: `npm install -D @termless/vt100-rust` or `npx termless backends install vt100-rust` (Bun: `bunx termless backends install vt100-rust`; requires Rust build)
+- **Limitations**: Ships a prebuilt binary on Linux x64; other platforms require a Rust toolchain. Similar feature set to the TypeScript vt100 backend (no reflow, no OSC 8).
+- **Install**: `npm install -D @termless/vt100-rust` or `npx termless backends install vt100-rust` (Bun: `bunx termless backends install vt100-rust`; ready on Linux x64, elsewhere needs Rust)
 
 ```typescript
 // Factory function (preferred — explicit, sync)
@@ -357,8 +360,8 @@ Neovim's VT parser compiled to WebAssembly via Emscripten. A completely differen
 - **Engine**: libvterm (C via Emscripten WASM)
 - **Upstream**: `github:neovim/libvterm`
 - **Best for**: Cross-terminal conformance testing against neovim's parser. Finding bugs that only appear in C-based implementations.
-- **Limitations**: Requires Emscripten SDK to build WASM. No Kitty keyboard, no reflow, no OSC 8.
-- **Install**: `npm install -D @termless/libvterm` or `npx termless backends install libvterm` (Bun: `bunx termless backends install libvterm`; requires Emscripten build)
+- **Limitations**: No Kitty keyboard, no reflow, no OSC 8. Ships prebuilt `libvterm.wasm` (no Emscripten needed to install or run; Emscripten is only needed if rebuilding WASM from source).
+- **Install**: `npm install -D @termless/libvterm` or `npx termless backends install libvterm` (Bun: `bunx termless backends install libvterm`)
 
 ```typescript
 // Factory function (requires async WASM init)
@@ -394,9 +397,9 @@ build disables its graphics support independently of the full application.
 
 - **Engine**: ghostty-vt Zig module pinned to Ghostty 1.3.1 (napigen N-API)
 - **Upstream**: `github:ghostty-org/ghostty`
-- **Best for**: High-performance Ghostty conformance testing without WASM startup cost. Same parser fidelity as `@termless/ghostty` but faster.
-- **Limitations**: Requires Zig 0.15.2+ to build. Not available as prebuilt binaries. The stable libghostty-vt C API migration is blocked until upstream tags or declares the C signatures stable enough for external bindings.
-- **Install**: `npx termless backends install ghostty-native` (Bun: `bunx termless backends install ghostty-native`; requires Zig build)
+- **Best for**: Native Ghostty conformance testing without WASM startup cost.
+- **Limitations**: Ships a prebuilt binary on Linux x64; other platforms require Zig 0.15.2+ to build. The stable libghostty-vt C API migration is blocked until upstream tags or declares the C signatures stable enough for external bindings.
+- **Install**: `npm install -D @termless/ghostty-native` or `npx termless backends install ghostty-native` (Bun: `bunx termless backends install ghostty-native`; ready on Linux x64, elsewhere needs Zig)
 
 ```typescript
 // Factory function (preferred — explicit, sync)
@@ -475,7 +478,7 @@ For most projects, the default xterm.js backend (included in `@termless/test`) i
 - You ship a TUI that needs to work across different terminals
 - You want to verify Kitty keyboard protocol handling (use Ghostty or Alacritty)
 - You need sixel graphics testing (use WezTerm)
-- You want the fastest possible zero-dep setup (use vt100)
+- You want a zero-dependency, pure TypeScript setup without WASM (use vt100)
 - You need to test against a real terminal window (use Peekaboo)
 
 See [Multi-Backend Testing](/guide/multi-backend) for how to configure Vitest to run tests against multiple backends.

@@ -100,14 +100,14 @@ test("inspect what string matching can't see", () => {
 
 ## Recording Sessions
 
-Capture a terminal session as a Recording, then play it back as animated output -- no ffmpeg, no Chromium by default (install `@termless/cli` and run via `npx termless` or `bunx termless`):
+Capture a terminal session as a Recording, then play it back as animated output -- no ffmpeg, no Chromium by default (under Node, `npm install -D @termless/cli node-pty` and run `npx termless`; on Bun, `bun add -d @termless/cli` and `bunx termless`, or one-shot `bunx --package @termless/cli termless …` without `node-pty`):
 
 ```bash
 # Record a command to a recording
 $ npx termless record -o demo.tape -- ls -la
 
 # Play it back as an animated GIF
-$ npx termless play -o demo.gif demo.tape
+$ npx termless play demo.tape -o demo.gif
 
 # Compare across backends — same recording, different emulators
 $ npx termless compare demo.tape -b vterm,ghostty --mode side-by-side
@@ -185,6 +185,7 @@ bunx termless backends                      # List all backends and install stat
 bunx termless backends install              # Install default backends
 bunx termless backends install ghostty      # Install a specific backend
 bunx termless doctor                        # Health check installed backends
+# One-shot without installing locally: bunx --package @termless/cli termless backends
 ```
 
 :::
@@ -208,20 +209,20 @@ const term = createTerminal({ backend: b })
 
 Every backend wraps a real terminal emulator and implements the same interface — write once, test everywhere:
 
-| Backend            | Engine                                     | Highlights                                                                           | Type   |
-| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------ | ------ |
-| **xtermjs**        | @xterm/headless 6.0                        | VS Code's terminal. Most mature, zero native deps.                                   | JS     |
-| **ghostty**        | ghostty-web 0.4                            | Modern GPU-accelerated parser. Best standards compliance, Kitty keyboard protocol.   | WASM   |
-| **vt100**          | vt100.js (built-in)                        | Pure TypeScript, zero dependencies. Fastest backend, ideal for CI.                   | JS     |
-| **vt220**          | vt220.js                                   | Pure TypeScript VT220 emulator library.                                              | JS     |
-| **vterm**          | vterm.js                                   | Full-featured pure TypeScript emulator targeting full VT standards coverage.         | JS     |
-| **alacritty**      | alacritty_terminal 0.26                    | Rust parser via napi-rs. Strong reflow behavior.                                     | Native |
-| **wezterm**        | tattoy-wezterm-term (fork of wezterm-term) | Broadest protocol support: sixel graphics, semantic prompts, Kitty keyboard.         | Native |
-| **peekaboo**       | (OS automation)                            | Tests against a real terminal app via OS accessibility APIs. macOS only.             | OS     |
-| **vt100-rust**     | vt100 0.18.1 (Rust)                        | Reference Rust implementation — cross-validates the TS vt100 backend.                | Native |
-| **libvterm**       | libvterm (neovim)                          | Neovim's C VT parser via WASM. Different implementation = different bugs found.      | WASM   |
-| **ghostty-native** | ghostty-vt Zig 1.3.1                       | Native Ghostty via napigen N-API bindings. Same parser as ghostty, no WASM overhead. | Native |
-| **kitty**          | kitty (C, GPL source)                      | Kitty's parser built from source. Only backend that decodes Kitty graphics pixels.   | Native |
+| Backend            | Engine                                     | Highlights                                                                                    | Type   |
+| ------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------- | ------ |
+| **xtermjs**        | @xterm/headless 6.0                        | VS Code's terminal emulator, zero native deps.                                                | JS     |
+| **ghostty**        | ghostty-web 0.4                            | Ghostty's VT parser via WASM. Kitty keyboard protocol.                                        | WASM   |
+| **vt100**          | vt100.js (built-in)                        | Pure TypeScript, zero dependencies. Small footprint for CI.                                   | JS     |
+| **vt220**          | vt220.js                                   | Pure TypeScript VT220 emulator library.                                                       | JS     |
+| **vterm**          | vterm.js                                   | Pure TypeScript terminal emulator (`vterm.js`).                                               | JS     |
+| **alacritty**      | alacritty_terminal 0.26                    | Rust parser via napi-rs (prebuilt on Linux x64; elsewhere needs Rust).                        | Native |
+| **wezterm**        | tattoy-wezterm-term (fork of wezterm-term) | WezTerm's parser: sixel, semantic prompts, Kitty keyboard (prebuilt on Linux x64; else Rust). | Native |
+| **peekaboo**       | (OS automation)                            | Tests against a real terminal app via OS accessibility APIs. macOS only.                      | OS     |
+| **vt100-rust**     | vt100 0.18.1 (Rust)                        | Reference Rust implementation (prebuilt on Linux x64; elsewhere needs Rust).                  | Native |
+| **libvterm**       | libvterm (neovim)                          | Neovim's C VT parser via prebuilt WASM (nothing to build).                                    | WASM   |
+| **ghostty-native** | ghostty-vt Zig 1.3.1                       | Native Ghostty via napigen N-API (prebuilt on Linux x64; elsewhere needs Zig).                | Native |
+| **kitty**          | kitty (C, GPL source)                      | Kitty's parser via installed Kitty. Only backend that decodes Kitty graphics pixels.          | Native |
 
 See [Backend Capabilities](/guide/backends) for the full feature matrix, per-backend details, and usage examples (factory function + string name).
 
@@ -235,7 +236,7 @@ See [Backend Capabilities](/guide/backends) for the full feature matrix, per-bac
 | `@termless/ghostty`        | Ghostty backend via `ghostty-web` WASM                                    |
 | `@termless/vt100`          | Pure TypeScript VT100 emulator, zero native deps                          |
 | `@termless/vt220`          | Pure TypeScript VT220 emulator, zero native deps                          |
-| `@termless/vterm`          | Full-featured pure TypeScript terminal emulator (`vterm.js`)              |
+| `@termless/vterm`          | Pure TypeScript terminal emulator (`vterm.js`)                            |
 | `@termless/alacritty`      | Alacritty backend via `alacritty_terminal` (napi-rs)                      |
 | `@termless/wezterm`        | WezTerm backend via `tattoy-wezterm-term` (fork of `wezterm-term`)        |
 | `@termless/peekaboo`       | OS-level terminal automation (xterm.js + real app)                        |
@@ -263,7 +264,7 @@ See [Backend Capabilities](/guide/backends) for the full feature matrix, per-bac
 
 Termless is part of the terminal tools ecosystem:
 
-- **[vterm.js](https://github.com/beorn/vterm)** — full-featured terminal emulator (161/161 features on [terminfo.dev](https://terminfo.dev)), included as `@termless/vterm`
+- **[vterm.js](https://github.com/beorn/vterm)** — pure TypeScript terminal emulator (161/161 features on [terminfo.dev](https://terminfo.dev)), included as `@termless/vterm`
 - **[vt100.js](https://github.com/beorn/vterm/tree/main/packages/vt100)** — VT220-era baseline emulator, included as `@termless/vt100`
 - **[terminfo.dev](https://terminfo.dev)** — terminal feature compatibility database, powered by Termless
 - **[Silvery](https://silvery.dev)** — React framework for terminal UIs (30+ components, incremental rendering)

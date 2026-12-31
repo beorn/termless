@@ -146,25 +146,17 @@ This architecture ensures that:
 
 ### Running
 
-::: code-group
+Clone the repository and install with Bun (the repo uses `workspace:` dependencies, which npm does not install):
 
-```bash [npm]
-# Cross-backend conformance (in a clone of the termless repository)
-npx vitest run tests/cross-backend.test.ts
+```bash
+bun install
 
-# Cross-backend scrollback fuzz (in a silvery project with termless)
-FUZZ=1 npx vitest run tests/features/scrollback-cross-backend.fuzz.tsx
-```
-
-```bash [bun]
-# Cross-backend conformance (in a clone of the termless repository)
+# Cross-backend conformance
 bun vitest run tests/cross-backend.test.ts
 
 # Cross-backend scrollback fuzz (in a silvery project with termless)
 FUZZ=1 bun vitest run tests/features/scrollback-cross-backend.fuzz.tsx
 ```
-
-:::
 
 ## See Also
 

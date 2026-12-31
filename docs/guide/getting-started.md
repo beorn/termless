@@ -43,12 +43,12 @@ yarn add -D vitest @termless/test
 | Embed `.cast` / `.tape` playback in browser docs | `@termless/web-player`                                    |
 | Use the CLI or MCP server                        | `@termless/cli`                                           |
 
-Most test suites start with `@termless/test`. To manage extra backends via the CLI, install `@termless/cli` (or run it one-shot with `npx -y --package @termless/cli`):
+Most test suites start with `@termless/test`. To manage extra backends, record sessions, or run the MCP server via the CLI, install `@termless/cli` (add `node-pty` under Node for `record`, `play`, and `mcp`; Bun doesn't need `node-pty`):
 
 ::: code-group
 
 ```bash [npm]
-npm install -D @termless/cli
+npm install -D @termless/cli node-pty
 
 # See all available backends
 npx termless backends
@@ -68,6 +68,8 @@ bunx termless backends install ghostty
 ```
 
 :::
+
+Without installing locally, run one-shot with `npx -y --package @termless/cli termless …` (npm) or `bunx --package @termless/cli termless …` (Bun).
 
 See [Backend Capabilities](/guide/backends) for a full comparison of all backends.
 

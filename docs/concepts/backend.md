@@ -21,15 +21,15 @@ colors differently, and scroll differently. Termless ships **multiple backends**
 so you can run the same test or recording against each one and find exactly where
 they diverge.
 
-| Backend     | Engine                           | Notes                                        |
-| ----------- | -------------------------------- | -------------------------------------------- |
-| `xtermjs`   | `@xterm/headless`                | Fast, portable — the default                 |
-| `ghostty`   | ghostty-web (WASM)               | Truecolor + full glyph coverage; visual work |
-| `vt100`     | pure TypeScript                  | Minimal VT100-era subset, zero native deps   |
-| `vterm`     | pure TypeScript                  | Full standards coverage                      |
-| `alacritty` | `alacritty_terminal` (napi-rs)   | Needs a Rust build                           |
-| `wezterm`   | `wezterm-term` (napi-rs)         | Needs a Rust build                           |
-| `peekaboo`  | OS automation against a real app | macOS only — pixel-perfect, slowest          |
+| Backend     | Engine                           | Notes                                           |
+| ----------- | -------------------------------- | ----------------------------------------------- |
+| `xtermjs`   | `@xterm/headless`                | Fast, portable — the default                    |
+| `ghostty`   | ghostty-web (WASM)               | Truecolor + full glyph coverage; visual work    |
+| `vt100`     | pure TypeScript                  | Minimal VT100-era subset, zero native deps      |
+| `vterm`     | pure TypeScript                  | Kitty keyboard, OSC 8, semantic prompts, reflow |
+| `alacritty` | `alacritty_terminal` (napi-rs)   | Ready on Linux x64; elsewhere needs Rust        |
+| `wezterm`   | `tattoy-wezterm-term` (napi-rs)  | Ready on Linux x64; elsewhere needs Rust        |
+| `peekaboo`  | OS automation against a real app | macOS only — pixel-perfect, slowest             |
 
 See the [Backends guide](../guide/backends) for the full capability matrix and
 the [Backend API](../api/backend) for the interface every backend implements.

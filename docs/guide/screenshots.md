@@ -7,7 +7,7 @@ description: Generate SVG and PNG screenshots from terminal state via native can
 
 Termless generates screenshots from terminal state. SVG is built in with zero dependencies. PNG output flows through `TestTerminal.screenshot()` (returned by `createTerminal()` and `createTestTerminal()`) — an auto-picker that prefers the native canvas pipeline (`@napi-rs/canvas` + ghostty-web WASM, via `@termless/ghostty`) and falls back to `@resvg/resvg-js` on hosts where the native canvas isn't available. There's no Chromium dependency by default (headless Chromium via Playwright is only used if you explicitly opt in to the CLI's `--renderer browser`).
 
-For one-off command-output images, use `npx termless record -o <image> -- <cmd>` (after `npm install -D @termless/cli`, or `bunx termless ...`). For reproducible docs, demos, and regression fixtures, write a `.tape` and render it with `npx termless play`. Both paths render from parsed terminal state, so ANSI styling, cursor state, and screen geometry stay inspectable before they become an image.
+For one-off command-output images, use `npx termless record -o <image> -- <cmd>` (under Node, install `npm install -D @termless/cli node-pty`; under Bun, `bun add -d @termless/cli` and `bunx termless …`, or one-shot `bunx --package @termless/cli termless …` — Bun doesn't need `node-pty`). For reproducible docs, demos, and regression fixtures, write a `.tape` and render it with `npx termless play demo.tape -o demo.png`. Both paths render from parsed terminal state, so ANSI styling, cursor state, and screen geometry stay inspectable before they become an image.
 
 ## Basic Usage
 
