@@ -3,6 +3,7 @@ import { existsSync, writeFileSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { semver } from "bun"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import {
   PUBLISH_ORDER,
@@ -79,6 +80,13 @@ describe("publish workspace inventory", () => {
       "@termless/vterm": "workspace:*",
       "@termless/xtermjs": "workspace:*",
     })
+  })
+
+  test("core accepts the ghostty that is already on npm, so the CLI installs during a release", async () => {
+    const manifest = JSON.parse(await readFile(resolve(import.meta.dirname, "../package.json"), "utf8")) as {
+      peerDependencies: { "@termless/ghostty": string }
+    }
+    expect(semver.satisfies("0.16.0", manifest.peerDependencies["@termless/ghostty"])).toBe(true)
   })
 
   /**

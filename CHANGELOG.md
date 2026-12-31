@@ -12,6 +12,8 @@
   second output and only printed the help. For several outputs repeat `-o`.
 - `termless record -- <command>` works after installing only `@termless/cli`:
   the CLI brings `@termless/ghostty`, which draws the recording.
+- `npm install @termless/cli` goes through while a release is only partly on npm:
+  `@termless/core` accepts every `@termless/ghostty` from 0.15.5 on.
 
 ## 0.16.0 - 2026-12-30
 

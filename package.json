@@ -109,7 +109,7 @@
     "vue": "3.5.47"
   },
   "peerDependencies": {
-    "@termless/ghostty": "^0.16.1",
+    "@termless/ghostty": ">=0.15.5 <1.0.0",
     "node-pty": ">=1.0.0"
   },
   "peerDependenciesMeta": {
