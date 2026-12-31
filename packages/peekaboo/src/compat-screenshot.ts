@@ -8,7 +8,7 @@
  * This is the **compat-testing** path: pixel-perfect for that specific
  * terminal app + the user's real font / theme config. It is slow, macOS-only,
  * and pops a real window — for routine visual iteration use the canvas
- * renderer (`Terminal.screenshot()` / `mcp__tty__screenshot`) instead.
+ * renderer (`Terminal.screenshot()` / `mcp__termless__screenshot`) instead.
  *
  * Mechanism (8 steps, per `@km/infra/peekaboo-real-terminal-capture`):
  *  1. Resolve target terminal app (autodetect if not specified).
@@ -38,7 +38,7 @@ import {
 // ═══════════════════════════════════════════════════════
 
 export interface CompatScreenshotOptions {
-  /** TUI command to run, as a shell string (e.g. "bun km view ~/Vault"). */
+  /** TUI command to run, as a shell string (e.g. "htop"). */
   cmd: string
   /** Terminal app. Auto-detected (ghostty > kitty > iterm > terminal) if omitted. */
   terminal?: CompatTerminal
@@ -81,7 +81,7 @@ export async function assertCompatCapable(): Promise<void> {
     throw new Error(
       `compat-screenshot is macOS-only (current platform: ${process.platform}). ` +
         `On Linux, the equivalent path is tracked separately — use the canvas renderer ` +
-        `(termless screenshot / mcp__tty__screenshot) for cross-platform capture.`,
+        `(termless record -o shot.png -- <command> / mcp__termless__screenshot) for cross-platform capture.`,
     )
   }
 

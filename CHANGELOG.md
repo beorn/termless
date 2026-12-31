@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- CLI help, MCP tool descriptions, and assertion error text match the current
+  commands, backends, and defaults.
+
 ## 0.16.1 - 2026-12-30
 
 ### Changed

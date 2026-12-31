@@ -11,19 +11,19 @@
  * termless record
  *
  * # Record a command. No -o → out.gif in the cwd.
- * termless record -- bun km view ~/Vault
+ * termless record -- ls -la
  *
- * # Folder bundle — a trailing slash writes out.{rec,gif,cast,tape}.
- * termless record -o demos/ -- bun km view ~/Vault
+ * # Folder bundle — a trailing slash writes out.{ttyz,gif,cast,tape}.
+ * termless record -o demos/ -- ls -la
  *
  * # Named files — -o is repeatable; the extension picks the format.
- * termless record -o demo.gif -o demo.cast -- bun km view ~/Vault
+ * termless record -o demo.gif -o demo.cast -- ls -la
  *
  * # A single still PNG.
- * termless record -o shot.png -- bun km view ~/Vault
+ * termless record -o shot.png -- ls -la
  *
  * # Compat capture — record in a real desktop terminal app (macOS).
- * termless record --compat -o c.png -- bun km view ~/Vault
+ * termless record --compat -o c.png -- ls -la
  * ```
  *
  * README-fit defaults: backend `ghostty`, 80×30, ~12 fps, a ~300-frame cap.
@@ -993,7 +993,7 @@ export async function compatRecord(
 ): Promise<void> {
   if (command.length === 0) {
     console.error("Error: --compat needs a command. Pass the TUI command after `--`.")
-    console.error("  termless record --compat -- bun km view ~/Vault")
+    console.error("  termless record --compat -- ls -la")
     process.exitCode = 1
     return
   }
@@ -1207,7 +1207,7 @@ export function registerRecordCommand(program: Command): void {
   const cmd = program
     .command("record")
     .alias("rec")
-    .description("Record a terminal session — to a GIF, a .rec, a folder bundle, or more")
+    .description("Record a terminal session — to a GIF, a .ttyz, a folder bundle, or more")
     .argument("[command...]", "Command to record (after `--`). Omit to record a live $SHELL.")
     .option(
       "-o, --output <path>",
@@ -1216,7 +1216,10 @@ export function registerRecordCommand(program: Command): void {
       [],
     )
     .option("-t, --tape <commands>", "Inline tape commands (scripted mode)")
-    .option("-b, --backend <name>", "Backend name for scripted mode (default: vterm)")
+    .option(
+      "-b, --backend <name>",
+      "Backend for scripted mode (-t/--tape, --keys; default: vterm); live recording uses ghostty",
+    )
     .option(
       "--renderer <kind>",
       "Raster renderer: canvas, resvg, swash, browser, or auto (default: auto). " +
@@ -1258,16 +1261,16 @@ export function registerRecordCommand(program: Command): void {
     .option("--cwd <path>", "Working directory for the recorded command (with --compat)")
 
   cmd.addHelpSection("Output (-o picks the mode by path shape):", [
-    ["$ termless record -- bun km view ~/V", "No -o → out.gif in the cwd"],
-    ["$ termless record -o demos/ -- bun km view", "Trailing / → folder: out.{rec,gif,cast,tape}"],
-    ["$ termless record -o a.gif -o a.cast -- km", "Repeatable, extensioned → exactly those files"],
-    ["$ termless record -o shot.png -- bun km view", "An extension → that single file"],
-    ["$ termless record --scale 1 -o demo.gif -- km", "Native resolution; default is crisp 2x"],
+    ["$ termless record -- ls -la", "No -o → out.gif in the cwd"],
+    ["$ termless record -o demos/ -- ls -la", "Trailing / → folder: out.{ttyz,gif,cast,tape}"],
+    ["$ termless record -o a.gif -o a.cast -- ls -la", "Repeatable, extensioned → exactly those files"],
+    ["$ termless record -o shot.png -- ls -la", "An extension → that single file"],
+    ["$ termless record --scale 1 -o demo.gif -- ls -la", "Native resolution; default is crisp 2x"],
   ])
 
   cmd.addHelpSection("Compat capture (macOS, --compat):", [
-    ["$ termless record --compat -- bun km view ~/Vault", "Capture a TUI in the real desktop terminal"],
-    ["$ termless record --compat --terminal ghostty -o c.png -- bun km", "Explicit terminal app + output path"],
+    ["$ termless record --compat -- ls -la", "Capture a TUI in the real desktop terminal"],
+    ["$ termless record --compat --terminal ghostty -o c.png -- ls -la", "Explicit terminal app + output path"],
   ])
 
   cmd.actionMerged(async (opts: { command: string[] } & Record<string, any>) => {

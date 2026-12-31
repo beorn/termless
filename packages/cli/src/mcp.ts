@@ -20,7 +20,7 @@
  * Backed by termless (headless terminal backend + Bun PTY). No Chromium
  * dependency — screenshots render via a native canvas / SVG pipeline.
  *
- * The `mcp__tty__*` tool names are a stable external contract (agents invoke
+ * The `mcp__termless__*` tool names are a stable external contract (agents invoke
  * them by name); they are not renamed to the verb words. Descriptions, not
  * identifiers, carry the verb mapping.
  */
@@ -83,9 +83,9 @@ export async function startMcpServer(): Promise<void> {
     "start",
     {
       description:
-        "Open a live terminal session — a TestTerminal object backed by a PTY and a headless terminal emulator backend. Default backend is xtermjs (fast, portable, lower visual fidelity). Use 'ghostty' for visual-faithful screenshots (truecolor + full glyph coverage matching the real Ghostty terminal) — required for visual-bug-close Layer 2 evidence. Pass `trace: { dir }` to also *record* the session: every buffer mutation is captured as a debounced PNG + JSONL frame. Read the recorded frames with the `trace` tool; finalize the recording with `stop`.",
+        "Open a live terminal session — a TestTerminal object backed by a PTY and a headless terminal emulator backend. Default backend is vterm (pure-TS, standards-compliant). Use 'ghostty' for visual-faithful screenshots (truecolor + full glyph coverage matching the real Ghostty terminal). Pass `trace: { dir }` to also *record* the session: every buffer mutation is captured as a debounced PNG + JSONL frame. Read the recorded frames with the `trace` tool; finalize the recording with `stop`.",
       inputSchema: {
-        command: z.array(z.string()).describe("Command to run (e.g. ['bun', 'km', 'view', '/path'])"),
+        command: z.array(z.string()).describe("Command to run (e.g. ['ls', '-la'])"),
         env: z.record(z.string(), z.string()).optional().describe("Environment variables"),
         cols: z.number().default(120).describe("TestTerminal columns (default: 120)"),
         rows: z.number().default(40).describe("TestTerminal rows (default: 40)"),
@@ -393,7 +393,7 @@ export async function startMcpServer(): Promise<void> {
       if (!tracer) {
         return textResult({
           error:
-            "This session is not recording. Open it as a recording by passing `trace: { dir }` to mcp__tty__start.",
+            "This session is not recording. Open it as a recording by passing `trace: { dir }` to mcp__termless__start.",
         })
       }
       const frames =
@@ -431,7 +431,7 @@ export async function startMcpServer(): Promise<void> {
       description:
         "View a TUI as a one-frame image, captured against the peekaboo backend — the user's ACTUAL desktop terminal app (Ghostty / kitty / iTerm / TestTerminal.app) via macOS screencapture. Pixel-perfect for that specific terminal + the user's real font/theme config — the COMPAT path. Use this ONLY for terminal-specific compat bugs ('does it look right in Ghostty 1.3 with my Tokyo Night theme?'). For routine visual iteration use the `screenshot` tool (headless canvas renderer — fast, no GUI, cross-platform). macOS-only; needs a GUI session + Screen Recording permission. Spawns and then closes a real window.",
       inputSchema: {
-        cmd: z.string().describe("TUI command to run as a shell string (e.g. 'bun km view ~/Vault')"),
+        cmd: z.string().describe("TUI command to run as a shell string (e.g. 'htop')"),
         terminal: z
           .enum(["ghostty", "kitty", "iterm", "terminal"])
           .optional()

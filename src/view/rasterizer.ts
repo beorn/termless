@@ -2,7 +2,7 @@
  * The **renderer** — how termless turns an SVG terminal frame into pixels.
  *
  * A *renderer* rasterizes the vector SVG produced by `screenshotSvg` into an
- * RGBA bitmap. termless ships two:
+ * RGBA bitmap. termless supports four concrete renderers:
  *
  * - **`canvas`** — `@napi-rs/canvas` (Skia). High fidelity — truecolor, real
  *   glyph shaping. Needs the native `@napi-rs/canvas` binding.
@@ -22,9 +22,9 @@
  *   hundreds-of-MB dependency). Opt-in only, for marketing assets and as a
  *   fidelity oracle against `canvas`.
  *
- * `auto` (the default) uses `canvas` when its native binding loads, and falls
- * back to `resvg` otherwise. `--renderer` is a *force* override — the common
- * case never touches it. `browser` is opt-in only and never reached by `auto`.
+ * `auto` (the default) tries `swash` first, then `resvg`, then `canvas`.
+ * `--renderer` is a *force* override — the common case never touches it.
+ * `browser` is opt-in only and never reached by `auto`.
  *
  * Raster outputs (`.png` / `.gif` / `.apng`) consult the renderer. `.svg` is
  * vector and `.html` defers to the browser canvas — neither rasterizes
@@ -381,11 +381,12 @@ function createBrowserRasterizer(playwright: { chromium: PlaywrightChromium }): 
 /**
  * Resolve a {@link RendererKind} to a concrete {@link Rasterizer}.
  *
- * - `canvas` — `@napi-rs/canvas`; throws a clear error if the binding is absent.
+ * - `swash` — `@termless/swash-render`; rasterizes cell grids directly.
  * - `resvg` — `@resvg/resvg-js`; throws a clear error if it is absent.
+ * - `canvas` — `@napi-rs/canvas`; throws a clear error if the binding is absent.
  * - `browser` — headless Chromium via the optional `playwright` package;
  *   throws a clear install hint if absent. Never reached from `auto`.
- * - `auto` — `canvas` when its binding loads, else `resvg`.
+ * - `auto` — tries `swash`, then `resvg`, then `canvas`.
  */
 export async function selectRasterizer(kind: RendererKind = "auto"): Promise<Rasterizer> {
   if (kind === "canvas") {

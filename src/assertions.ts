@@ -98,7 +98,9 @@ export function assertCellView(value: unknown, matcherName: string): asserts val
 export function assertOutputView(value: unknown, matcherName: string): asserts value is RawOutput {
   if (isOutputView(value)) return
   if (isTerminalReadable(value)) {
-    throw new Error(`${matcherName} requires raw output. Use term.out. Example: expect(term.out).${matcherName}(...)`)
+    throw new Error(
+      `${matcherName} requires raw output. Use term.output. Example: expect(term.output).${matcherName}(...)`,
+    )
   }
   throw new Error(
     `${matcherName} requires an RawOutput (an object with containsOutput and getText). ` + `Got ${typeof value}.`,

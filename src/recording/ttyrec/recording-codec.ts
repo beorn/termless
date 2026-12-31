@@ -37,7 +37,7 @@
  *  - A **truncated tail** — the file ends mid-header or mid-payload, exactly
  *    as a recorder killed mid-write would leave it — is *tolerated*: decoding
  *    stops cleanly and every chunk parsed so far is kept. This mirrors the
- *    truncation tolerance the `.rec` container applies to its JSONL tracks
+ *    truncation tolerance the `.ttyz` container applies to its JSONL tracks
  *    (mirroring the container codec's `parseJsonl` tolerance) — an interrupted write is
  *    not corruption.
  *  - A **corrupt chunk** — a declared payload length past any plausible

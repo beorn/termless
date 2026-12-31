@@ -8,11 +8,11 @@
  *
  * @example
  * ```bash
- * termless backendslist
- * termless backendsinstall ghostty vterm
- * termless backendsinstall --all
- * termless backendsupdate
- * termless backendsupdate --apply
+ * termless backends list
+ * termless backends install ghostty vterm
+ * termless backends install --all
+ * termless backends update
+ * termless backends update --apply
  * ```
  */
 
@@ -78,7 +78,7 @@ async function printBackendsTable(): Promise<void> {
       </Summary>
       {installedCount < totalCount && (
         <Box>
-          <Text color="$muted"> bunx termless backendsinstall {"<name>"}</Text>
+          <Text color="$muted"> npx termless backends install {"<name>"}</Text>
         </Box>
       )}
       <Box>
@@ -448,7 +448,7 @@ export function registerBackendCommand(
     ["$ termless backends", "List all backends + install status"],
     ["$ termless backends install", "Install default backends"],
     ["$ termless backends install ghostty alacritty", "Install specific backends"],
-    ["$ termless backends install --all", "Install all 11 backends"],
+    ["$ termless backends install --all", "Install all 12 backends"],
     ["$ termless backends update", "Check upstream for newer versions"],
     ["$ termless backends update --apply", "Update backends.json with latest"],
   ])

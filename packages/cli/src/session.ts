@@ -20,10 +20,8 @@ import { createXtermBackend } from "@termless/xtermjs"
  * "peekaboo" drives a real terminal app via OS automation (macOS only) —
  * pixel-perfect against the user's actual terminal, slowest of all backends.
  *
- * Visual-bug-close evidence (Layer 2 screenshot at user's terminal size) should
- * use "ghostty" — xterm.js headless drops truecolor and falls back on glyphs
- * (em-dashes, sigils, box-drawing) which produces misleading screenshots that
- * misrepresent km view rendering. See bead @km/all/15297-agent-screenshot-fidelity-gap.
+ * For visual screenshots, prefer "ghostty" — xterm.js headless drops truecolor
+ * and falls back on some glyphs (em-dashes, box-drawing).
  */
 /**
  * Every backend a session may name, as ONE runtime list.

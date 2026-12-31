@@ -9,13 +9,13 @@
  * @example
  * ```bash
  * # Record a terminal session — no -o → out.gif in the cwd
- * termless record -- bun km view ~/Vault
+ * termless record -- ls -la
  *
  * # Play back a recording
  * termless play demo.tape
  *
  * # View a recording — scrub it in the browser
- * termless view ./mysession.rec
+ * termless view ./mysession.ttyz
  *
  * # Manage backends
  * termless backends list
@@ -45,10 +45,10 @@ const program = new Command()
   .version(manifest.version)
 
 program.addHelpSection("Recording verbs:", [
-  ["$ termless record -- bun km view ~/V", "record — capture a session (no -o → out.gif)"],
-  ["$ termless record -o demos/ -- bun km", "record — folder bundle: out.{rec,gif,cast,tape}"],
-  ["$ termless record --compat -- bun km view ~/V", "record — compat capture in a real terminal (macOS)"],
-  ["$ termless view ./mysession.rec", "view — scrub a recording in the browser"],
+  ["$ termless record -- ls -la", "record — capture a session (no -o → out.gif)"],
+  ["$ termless record -o demos/ -- ls -la", "record — folder bundle: out.{ttyz,gif,cast,tape}"],
+  ["$ termless record --compat -- ls -la", "record — compat capture in a real terminal (macOS)"],
+  ["$ termless view ./mysession.ttyz", "view — scrub a recording in the browser"],
   ["$ termless view ./trace --format gif -o demo.gif", "view — animate a recording to a GIF"],
   ["$ termless play demo.tape", "play — re-execute a recording"],
   ["$ termless compare demo.tape -b vterm,ghostty", "compare — diff a recording across backends"],
@@ -101,7 +101,7 @@ program
       }
     }
     console.log("")
-    console.log("  Usage: termless play --theme dracula demo.tape")
+    console.log("  Usage: termless play demo.tape --theme dracula")
     console.log('         Set Theme "dracula"  (in .tape files)')
     console.log("")
   })

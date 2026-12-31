@@ -77,11 +77,11 @@ The peekaboo backend's `takeScreenshot()` captures a window for a backend sessio
 import { compatScreenshot } from "@termless/peekaboo"
 
 const result = await compatScreenshot({
-  cmd: "bun km view ~/Vault",
+  cmd: "htop",
   terminal: "ghostty", // | "kitty" | "iterm" | "terminal" — auto-detected if omitted
   cols: 140,
   rows: 40,
-  waitFor: "ms", // text to wait for before the screenshot
+  waitFor: "Mem", // text to wait for before the screenshot
   outputPath: "/tmp/compat.png",
 })
 // → { path, mimeType: "image/png", terminal: { name, version, font, theme, resized } }
@@ -90,8 +90,8 @@ const result = await compatScreenshot({
 CLI form:
 
 ```bash
-termless compat-screenshot --terminal ghostty --cols 140 --rows 40 \
-  --wait-for ms -o /tmp/compat.png -- bun km view ~/Vault
+termless record --compat --terminal ghostty --cols 140 --rows 40 \
+  --wait-for Mem -o /tmp/compat.png -- htop
 ```
 
 MCP form: the `compat-screenshot` tool of `termless mcp`.
