@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.16.0 - 2026-12-30
+
+### Added
+
+- `asShipped: true` in the options of a terminal runs a library with the
+  settings it ships, and the adapter adds nothing of its own: no switched-on
+  option, no reply, no record. For xterm.js, libvterm, vterm.js, vt100.js,
+  vt220.js, Alacritty, WezTerm, Ghostty (native), vt100 (Rust) and Peekaboo.
+  Ghostty web and Kitty refuse it with an error that says why.
+- `getUnhandledSequences()` names more of what a library refuses: with
+  Alacritty and WezTerm control sequences besides OSC commands, with xterm.js
+  and both Ghostty backends what the library mentions only in its own log.
+- `getEngineEvents()` in Alacritty and Ghostty (native) lists every event the
+  engine sent to its app, by name and count.
+- A key can be released: `encodeKey` takes `action: "release"`. Ghostty, Kitty
+  and WezTerm encode it; a backend that can't throws an error.
+- The Kitty backend answers the OSC 7501 question from Kitty's own status store.
+- `getScrollback()` with xterm.js also says how many rows the alternate screen
+  has (`alternateRows`).
+
+### Changed
+
+- WezTerm: OSC 3, 5, 6, 46, 50 and 51 are listed by `getUnhandledSequences()`.
+  The parser names them and does nothing with them.
+- `termless record --compat -- <command>` hands the program its words exactly as
+  given, empty ones and double spaces included. To run a shell line, name the
+  shell: `-- sh -c "…"`.
+
+### Fixed
+
+- xterm.js: the cursor's shape is right after the program changes it, and an
+  underline keeps its form and color when there is history in front of it.
+- vt100 (Rust): the mouse encoding the library has stored can be read.
+- Kitty: a capital letter with Shift is encoded.
+- A backend that is built through Nix also builds when Termless stands in a
+  folder with a space in its name.
+
 ## 0.15.5 - 2026-12-26
 
 ### Security

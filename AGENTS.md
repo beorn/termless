@@ -80,6 +80,8 @@ _Fixed at the same time:_ peekaboo declared `@termless/xtermjs` as a peer depend
 
 Native input changes: stage libvterm build inputs, build its WASM pair and staged-subtree receipt, commit source/tests/artifacts with the hook enabled, then rebuild Rust on clean HEAD for its native receipt; an initial Rust receipt refusal before that commit is expected, and only the receipted addon is delivered.
 
+Changed an engine or its `.node`/Kitty bridge? Run its file with the built parts in place: `KITTY_BINARY=<kitty> PATH=<kitty's bin>:$PATH bun --bun vitest run packages/{wezterm,vt100-rust,ghostty-native,alacritty}/tests/backend.test.ts packages/kitty/tests/bridge-callbacks.test.ts`; without them they skip in silence.
+
 ```bash
 bun run ci                            # Run all tests
 bun cli backend list                  # List backends and install status
