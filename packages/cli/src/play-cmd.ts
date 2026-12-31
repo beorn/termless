@@ -39,6 +39,7 @@ import type { AnimationFrame } from "../../../src/view/animation-types.ts"
 import type { SvgScreenshotOptions, WindowBar } from "../../../src/terminal/types.ts"
 import { withPlainErrors } from "./plain-error.ts"
 import { complain, redraw, say } from "./say.ts"
+import { collectOutputPath } from "./record-cmd.ts"
 import { openRecordingBundle } from "./recording-bundle.ts"
 import { readTape } from "./tape-file.ts"
 
@@ -788,7 +789,7 @@ export function registerPlayCommand(program: Command): void {
     .command("play")
     .description("Play back a recording — re-execute it, or compare across backends (use - for stdin)")
     .argument("[file]", "Recording file to play (use - for stdin)")
-    .option("-o, --output <path...>", "Output file(s), format by extension (repeat for multiple)")
+    .option("-o, --output <path>", "Output file, format by extension (repeat for multiple)", collectOutputPath, [])
     .option("-b, --backend <name>", "Backend(s), comma-separated (default: vterm)")
     .option("--compare <mode>", "Comparison mode: side-by-side, diff (canvas pipeline), separate, grid (legacy SVG)")
     .option("--cols <n>", "Terminal columns override", parseNum, 0)

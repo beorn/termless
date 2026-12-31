@@ -18,10 +18,12 @@ try {
   const bin = resolve(packageRoot, manifest.bin.termless)
   const named = spawnSync(process.execPath, [bin, "--version"], { encoding: "utf8", timeout: 30_000 })
   assert.equal(named.stdout.trim(), manifest.version, "termless --version must name the installed version")
+  // A live `termless record -- <command>` draws with this engine, so an install of the CLI alone has to bring it.
+  assert.ok(manifest.dependencies?.["@termless/ghostty"], "the CLI must install the engine its live record loads")
   const recording = join(directory, "input.cast")
   const output = join(directory, "output.png")
   writeFileSync(recording, `${JSON.stringify({ version: 2, width: 8, height: 2 })}\n${JSON.stringify([0, "o", "A"])}\n`)
-  const result = spawnSync(process.execPath, [bin, "play", recording, "-b", "vterm", "-o", output], {
+  const result = spawnSync(process.execPath, [bin, "play", "-b", "vterm", "-o", output, recording], {
     encoding: "utf8",
     timeout: 30_000,
   })

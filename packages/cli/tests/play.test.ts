@@ -202,6 +202,27 @@ describe("native Recording playback source", () => {
     }
   })
 
+  it("writes every -o file, wherever -o stands", () => {
+    const dir = mkdtempSync(join(tmpdir(), "termless-play-output-"))
+    try {
+      writeFileSync(join(dir, "demo.tape"), 'Type "hi"\nSleep 100ms\nScreenshot\n')
+      const runs = [
+        ["-o", "before.gif", "demo.tape"],
+        ["demo.tape", "-o", "after.gif"],
+        ["-o", "one.gif", "-o", "two.png", "demo.tape"],
+      ]
+      for (const args of runs) {
+        const result = spawnSync("bun", [cli, "play", ...args], { cwd: dir, encoding: "utf8", input: "" })
+        expect(result.status, result.stderr).toBe(0)
+      }
+      for (const name of ["before.gif", "after.gif", "one.gif", "two.png"])
+        expect(readFileSync(join(dir, name)).length, name).toBeGreaterThan(0)
+    } finally {
+      // raw-delete-allow: test fixture cleanup is physically contained by mkdtempSync.
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("records frames into a received folder without following its links", async () => {
     const dir = mkdtempSync(join(tmpdir(), "termless-play-native-"))
     try {

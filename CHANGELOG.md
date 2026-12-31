@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.1 - 2026-12-30
+
+### Fixed
+
+- `termless play -o demo.gif demo.tape` writes the GIF. It took the tape as a
+  second output and only printed the help. For several outputs repeat `-o`.
+- `termless record -- <command>` works after installing only `@termless/cli`:
+  the CLI brings `@termless/ghostty`, which draws the recording.
+
 ## 0.16.0 - 2026-12-30
 
 ### Added
