@@ -1,5 +1,6 @@
 /**
- * @failure A packed native backend omits its addon or retains build-host library paths.
+ * @failure A packed native backend omits its addon, retains build-host library paths, or loads only directly and
+ * not by its name through @termless/core.
  * @level l3
  * @consumer Installed native backend public APIs
  * @testonly none
@@ -74,14 +75,16 @@ for (const [tag, label] of [
 
 const { [factories[packageName]]: createBackend } = await import(packageName)
 assert.equal(typeof createBackend, "function", `${packageName}: missing public factory`)
-const backend = createBackend()
-backend.init({ cols: 8, rows: 2 })
-try {
-  backend.feed(new TextEncoder().encode("Aé世"))
-  assert.equal(backend.getText().split("\n")[0]?.trimEnd(), "Aé世")
-  assert.equal(backend.getCell(0, 0).char, "A")
-  assert.equal(backend.getCell(0, 1).char, "é")
-  assert.equal(backend.getCell(0, 2).char, "世")
-} finally {
-  backend.destroy()
+const { backend: backendByName } = await import("@termless/core")
+for (const backend of [createBackend(), await backendByName(packageName.slice("@termless/".length))]) {
+  backend.init({ cols: 8, rows: 2 })
+  try {
+    backend.feed(new TextEncoder().encode("Aé世"))
+    assert.equal(backend.getText().split("\n")[0]?.trimEnd(), "Aé世")
+    assert.equal(backend.getCell(0, 0).char, "A")
+    assert.equal(backend.getCell(0, 1).char, "é")
+    assert.equal(backend.getCell(0, 2).char, "世")
+  } finally {
+    backend.destroy()
+  }
 }

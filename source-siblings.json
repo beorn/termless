@@ -4,41 +4,41 @@
     {
       "name": "vt100.js",
       "repository": "beorn/vterm",
-      "commit": "b0d5072f49e0cebf80ef05e2f40699d957540686",
+      "commit": "54337a3e234341d66ac3c5dfd315d486c0ba2f55",
       "directory": "packages/vt100",
       "pack": true
     },
     {
       "name": "vt220.js",
       "repository": "beorn/vterm",
-      "commit": "b0d5072f49e0cebf80ef05e2f40699d957540686",
+      "commit": "54337a3e234341d66ac3c5dfd315d486c0ba2f55",
       "directory": "packages/vt220",
       "pack": true
     },
     {
       "name": "vterm.js",
       "repository": "beorn/vterm",
-      "commit": "b0d5072f49e0cebf80ef05e2f40699d957540686",
+      "commit": "54337a3e234341d66ac3c5dfd315d486c0ba2f55",
       "directory": "packages/vterm",
       "pack": true
     },
     {
       "name": "@silvery/commander",
       "repository": "beorn/silvery",
-      "commit": "9f17f22e2fe3d9343ae9d180cae3114478e2470b",
+      "commit": "2d95b64b1af50c43d67848e48a67cdf1340e87fb",
       "directory": "packages/commander",
       "pack": true
     },
     {
       "name": "loggily",
       "repository": "beorn/loggily",
-      "commit": "dcd22a3d660b2980ed5de038d98955ca4116953c",
+      "commit": "71d3010d76036d5f6694895b91e841ee65a77318",
       "pack": true
     },
     {
       "name": "silvery",
       "repository": "beorn/silvery",
-      "commit": "9f17f22e2fe3d9343ae9d180cae3114478e2470b",
+      "commit": "2d95b64b1af50c43d67848e48a67cdf1340e87fb",
       "pack": true
     },
     {

@@ -30,6 +30,7 @@
  */
 
 import { Command } from "@silvery/commander"
+import manifest from "../package.json" with { type: "json" }
 import { registerRecordCommand } from "./record-cmd.ts"
 import { registerViewCommand } from "./view-cmd.ts"
 import { registerPlayCommand } from "./play-cmd.ts"
@@ -41,7 +42,7 @@ import { registerDoctorCommand } from "./doctor-cmd.tsx"
 const program = new Command()
   .name("termless")
   .description("Record, view, play, and compare terminal sessions")
-  .version("0.3.1")
+  .version(manifest.version)
 
 program.addHelpSection("Recording verbs:", [
   ["$ termless record -- bun km view ~/V", "record — capture a session (no -o → out.gif)"],

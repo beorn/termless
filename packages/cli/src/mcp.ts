@@ -33,6 +33,7 @@ import { createFrameTracer, type FrameTracer } from "@termless/core"
 import { z } from "zod"
 import { createSessionManager, SESSION_BACKENDS } from "./session.ts"
 import { complain } from "./say.ts"
+import manifest from "../package.json" with { type: "json" }
 
 // ── Error handling ──
 
@@ -74,7 +75,7 @@ function register(srv: McpServer, name: string, schema: any, handler: any): void
 
 export async function startMcpServer(): Promise<void> {
   const sessions = createSessionManager()
-  const server = new McpServer({ name: "termless", version: "0.1.0" })
+  const server = new McpServer({ name: "termless", version: manifest.version })
 
   // start — Open a live TestTerminal session (optionally recording its frames)
   register(

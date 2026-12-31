@@ -99,7 +99,7 @@
     "ghostty-web": "file:./vendor/ghostty-web",
     "loggily": "0.14.0",
     "oxfmt": "0.82.0",
-    "silvery": "0.31.1",
+    "silvery": "0.34.0",
     "tsdown": "0.23.8",
     "typescript": "^5.9.3",
     "vitepress": "1.6.4",
@@ -134,6 +134,16 @@
   },
   "tsdown": {
     "clean": true,
+    "deps": {
+      "neverBundle": [
+        "@termless/alacritty",
+        "@termless/ghostty-native",
+        "@termless/kitty",
+        "@termless/libvterm",
+        "@termless/vt100-rust",
+        "@termless/wezterm"
+      ]
+    },
     "dts": {
       "eager": true
     },

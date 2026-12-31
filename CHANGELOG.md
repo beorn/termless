@@ -27,9 +27,15 @@
 - `termless record --compat -- <command>` hands the program its words exactly as
   given, empty ones and double spaces included. To run a shell line, name the
   shell: `-- sh -c "…"`.
+- Needs silvery 0.34.0 or newer where it's used with silvery.
 
 ### Fixed
 
+- With the packages from npm, libvterm, Alacritty, WezTerm, vt100 (Rust) and
+  Ghostty (native) load by name: `backend("alacritty")` and
+  `termless record -b alacritty`. The core looked for their files in its own
+  folder.
+- `termless --version` shows the installed version. It always said 0.3.1.
 - xterm.js: the cursor's shape is right after the program changes it, and an
   underline keeps its form and color when there is history in front of it.
 - vt100 (Rust): the mouse encoding the library has stored can be read.
