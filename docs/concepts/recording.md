@@ -86,8 +86,7 @@ frames** (not "messages", which are wire things): `Frame`, `TraceFrame`,
 
 Everything you do with a Recording is one of the [four verbs](./overview):
 
-- **record** captures a Terminal into a Recording. `record --frames` opts into
-  populating the frames projection.
+- **record** captures a Terminal into a Recording. Recording to `.ttyz` always populates the frames projection; recording to `.tape` writes a `.frames` sidecar by default (`--frames-dir` / `--no-frames`).
 - **view** presents a Recording — scrub it in a browser, animate it to a
   GIF/APNG/SVG, or embed it with the web player.
 - **play** re-executes a Recording into a Terminal. Its automatic source

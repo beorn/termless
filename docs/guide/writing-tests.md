@@ -33,8 +33,9 @@ You can also pass a factory-created backend directly:
 ```typescript
 import { createGhosttyBackend, initGhostty } from "@termless/ghostty"
 
-const ghostty = await initGhostty()
-const term = createTestTerminal({ backend: createGhosttyBackend(undefined, ghostty) })
+// Initialize Ghostty WASM once before calling createGhosttyBackend(opts?)
+await initGhostty()
+const term = createTestTerminal({ backend: createGhosttyBackend() })
 ```
 
 ## Locators: Region Selectors

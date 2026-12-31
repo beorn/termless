@@ -10,24 +10,24 @@ description: Install Termless and write your first headless terminal test in und
 ::: code-group
 
 ```bash [npm]
-npm install -D @termless/test
+npm install -D vitest @termless/test
 ```
 
 ```bash [bun]
-bun add -d @termless/test
+bun add -d vitest @termless/test
 ```
 
 ```bash [pnpm]
-pnpm add -D @termless/test
+pnpm add -D vitest @termless/test
 ```
 
 ```bash [yarn]
-yarn add -D @termless/test
+yarn add -D vitest @termless/test
 ```
 
 :::
 
-- **@termless/test** -- Vitest integration (21+ matchers, fixtures, snapshot serializer). Bundles the default xterm.js-backed fixture for fast in-memory terminal tests.
+- **@termless/test** -- Vitest integration (21+ matchers, fixtures, snapshot serializer; peer dependency: `vitest`). Bundles the default xterm.js-backed fixture for fast in-memory terminal tests.
 
 ### Which Package Do I Need?
 
@@ -43,15 +43,31 @@ yarn add -D @termless/test
 | Embed `.cast` / `.tape` playback in browser docs | `@termless/web-player`                                    |
 | Use the CLI or MCP server                        | `@termless/cli`                                           |
 
-Most test suites start with `@termless/test`. To add extra backends, use the CLI:
+Most test suites start with `@termless/test`. To manage extra backends via the CLI, install `@termless/cli` (or run it one-shot with `npx -y --package @termless/cli`):
 
-```bash
+::: code-group
+
+```bash [npm]
+npm install -D @termless/cli
+
+# See all available backends
+npx termless backends
+
+# Install additional backends (e.g., Ghostty)
+npx termless backends install ghostty
+```
+
+```bash [bun]
+bun add -d @termless/cli
+
 # See all available backends
 bunx termless backends
 
 # Install additional backends (e.g., Ghostty)
 bunx termless backends install ghostty
 ```
+
+:::
 
 See [Backend Capabilities](/guide/backends) for a full comparison of all backends.
 
@@ -105,13 +121,27 @@ describe("my TUI app", () => {
 
 ## Run It
 
-```bash
+::: code-group
+
+```bash [npm]
+npx vitest run tests/terminal.test.ts
+```
+
+```bash [bun]
 bun vitest run tests/terminal.test.ts
 ```
 
+:::
+
 ## Spawning Real Processes
 
-To test a real TUI application with PTY:
+To test a real TUI application with a PTY:
+
+::: info Node.js PTY dependency
+On Node.js, `term.spawn()` requires the optional peer dependency `node-pty` (`npm install node-pty`). Bun has native PTY support built in and does not need `node-pty`.
+:::
+
+Without `{ timeout }`, matchers check synchronously once. When waiting for asynchronous PTY output, pass `{ timeout }` (in milliseconds) so the matcher polls until the condition holds:
 
 ```typescript
 import { test, expect } from "vitest"
@@ -125,8 +155,8 @@ test("ls output contains files", async () => {
 
   await term.spawn(["ls", "-la"])
 
-  // Auto-retry matchers wait for content to appear (default timeout: 5s)
-  await expect(term.screen).toContainText("total")
+  // Pass { timeout } to poll until PTY output arrives
+  await expect(term.screen).toContainText("total", { timeout: 5000 })
 })
 
 test("interactive app responds to keypresses", async () => {
@@ -136,7 +166,7 @@ test("interactive app responds to keypresses", async () => {
   })
 
   await term.spawn(["my-tui-app"])
-  await expect(term.screen).toContainText("ready>")
+  await expect(term.screen).toContainText("ready>", { timeout: 5000 })
 
   term.press("ArrowDown")
   term.press("Enter")
@@ -152,13 +182,13 @@ test("mouse interaction", async () => {
   })
 
   await term.spawn(["my-tui-app"])
-  await expect(term.screen).toContainText("ready>")
+  await expect(term.screen).toContainText("ready>", { timeout: 5000 })
 
   term.click(10, 5) // Click at column 10, row 5
-  await expect(term.screen).toContainText("clicked")
+  await expect(term.screen).toContainText("clicked", { timeout: 5000 })
 
   await term.dblclick(10, 5) // Double-click (async)
-  await expect(term.screen).toContainText("selected")
+  await expect(term.screen).toContainText("selected", { timeout: 5000 })
 })
 ```
 
@@ -178,10 +208,12 @@ test("with explicit cleanup", async () => {
   })
 
   term.feed("Hello")
-  expect(term.getText()).toContain("Hello")
+  expect(term.screen.getText()).toContain("Hello")
   // term.close() called automatically at end of scope
 })
 ```
+
+(`term.screen.getText()` reads the visible screen; `term.getText()` is also available when you want scrollback plus screen together.)
 
 ## Next Steps
 

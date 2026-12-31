@@ -133,7 +133,7 @@ import { create<Name>Backend } from "../packages/<name>/src/backend.ts"
 
 const backends: [string, BackendFactory][] = [
   ["xterm", () => createXtermBackend()],
-  ["ghostty", () => createGhosttyBackend(undefined, ghostty)],
+  ["ghostty", () => createGhosttyBackend()],
   ["<name>", () => create<Name>Backend()],  // <-- add this
 ]
 ```
@@ -168,7 +168,7 @@ Then wrap your backend's test registration with `describeNative` so it is automa
 ```typescript
 const backends: [string, BackendFactory][] = [
   ["xterm", () => createXtermBackend()],
-  ["ghostty", () => createGhosttyBackend(undefined, ghostty)],
+  ["ghostty", () => createGhosttyBackend()],
   ["vt100", () => createVt100Backend()],
   ["<name>", () => createYourBackend()], // <-- add this
 ]

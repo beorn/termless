@@ -22,7 +22,7 @@ pexpect (Python) and expect (Tcl) match text patterns on a raw byte stream. They
 | Scrollback        | Not available           | `term.scrollback`, line count               |
 | Screenshots       | Not supported           | SVG and PNG snapshots                       |
 | Speed (in-memory) | N/A (process-only)      | Sub-millisecond                             |
-| Multiple backends | Single PTY              | 11 backends                                 |
+| Multiple backends | Single PTY              | 12 backends                                 |
 | Flakiness         | Timing-sensitive regex  | Auto-retry matchers with lazy views         |
 
 **When to prefer pexpect:** You're in a Python-only environment and only need basic output matching. pexpect is also useful for non-terminal process automation (serial ports, SSH sessions) where Termless's terminal model isn't relevant.
@@ -69,15 +69,15 @@ tmux send-keys -t test 'q' Enter
 tmux capture-pane -t test -p | grep "Expected output"
 ```
 
-| Aspect            | tmux send-keys               | Termless                         |
-| ----------------- | ---------------------------- | -------------------------------- |
-| Language          | Shell script                 | TypeScript                       |
-| Assertions        | grep / diff on captured text | 21+ typed matchers               |
-| Style checking    | Not possible                 | Bold, italic, colors, underline  |
-| Error messages    | "grep failed"                | Diff showing expected vs actual  |
-| Test organization | Ad-hoc scripts               | Standard test framework (Vitest) |
-| Parallelism       | Manual session management    | Automatic per-test isolation     |
-| CI integration    | Custom scripts               | Standard `bun vitest run`        |
+| Aspect            | tmux send-keys               | Termless                                     |
+| ----------------- | ---------------------------- | -------------------------------------------- |
+| Language          | Shell script                 | TypeScript                                   |
+| Assertions        | grep / diff on captured text | 21+ typed matchers                           |
+| Style checking    | Not possible                 | Bold, italic, colors, underline              |
+| Error messages    | "grep failed"                | Diff showing expected vs actual              |
+| Test organization | Ad-hoc scripts               | Standard test framework (Vitest)             |
+| Parallelism       | Manual session management    | Automatic per-test isolation                 |
+| CI integration    | Custom scripts               | Standard `npx vitest run` / `bun vitest run` |
 
 **When to prefer tmux:** Quick one-off smoke tests in a shell script, or when the test environment only has tmux available.
 

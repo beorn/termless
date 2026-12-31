@@ -17,7 +17,7 @@ Termless supports [12 backends](/guide/backends), each wrapping a different term
 
 | Backend             | Emulator        | Implementation         | Reflow | Kitty Keyboard | OSC 8 |
 | ------------------- | --------------- | ---------------------- | ------ | -------------- | ----- |
-| `@termless/xtermjs` | xterm.js 5.5.0  | `@xterm/headless` (JS) | Yes    | No             | Yes   |
+| `@termless/xtermjs` | xterm.js 6.0.0  | `@xterm/headless` (JS) | Yes    | No             | Yes   |
 | `@termless/ghostty` | Ghostty 0.4.0   | `ghostty-web` (WASM)   | Yes    | Yes            | Yes   |
 | `@termless/vt100`   | Pure TypeScript | Zero native deps       | No     | No             | No    |
 
@@ -31,16 +31,16 @@ For the full capability matrix across all 12 backends, see the [Backend Capabili
 
 vterm is the production shell guest; xterm.js is the differential reference it is measured against. Those are different jobs, and the reason for the split is not that vterm is a lighter xterm.js -- **on most of the points where the two disagree, vterm is the faithful one and xterm.js is the side that degrades.**
 
-Six divergences are known and asserted. In four of them vterm reports what the terminal actually said and xterm.js flattens it:
+Six divergences are known and asserted at the guest-adapter seam (`xtermGuest` vs `vtermGuest`). In four of them vterm reports what the terminal actually said and the xterm.js guest adapter flattens it (note that D5 is specific to the xterm guest adapter; `createXtermBackend()` itself reports fancy underline styles accurately — see [Which seam D5 actually applies to](#which-seam-d5-actually-applies-to)):
 
-| #   | Divergence                          | xterm.js                               | vterm                                     | Faithful    |
-| --- | ----------------------------------- | -------------------------------------- | ----------------------------------------- | ----------- |
-| D1  | ZWJ emoji clustering                | one wide cell per sub-emoji            | one wide cell for the whole cluster       | neither\*   |
-| D2  | OSC 8 hyperlink presentation        | auto-underlines linked cells           | stores the link, does not force underline | neither\*\* |
-| D3  | DECSCUSR cursor shape               | hardcodes `block`                      | reports the real shape (underline/bar)    | **vterm**   |
-| D4  | DECTCEM cursor visibility           | always reports visible                 | reports real hide/show                    | **vterm**   |
-| D5  | Fancy underline styles              | collapses curly/double/dotted to plain | reports `underlineStyle`                  | **vterm**   |
-| D6  | Narrowing reflow at `scrollback: 0` | truncates the row, drops the overflow  | rewraps downward, content preserved       | **vterm**   |
+| #   | Divergence                          | xterm.js (guest adapter)                                                        | vterm                                     | Faithful    |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------- | ----------- |
+| D1  | ZWJ emoji clustering                | one wide cell per sub-emoji                                                     | one wide cell for the whole cluster       | neither\*   |
+| D2  | OSC 8 hyperlink presentation        | auto-underlines linked cells                                                    | stores the link, does not force underline | neither\*\* |
+| D3  | DECSCUSR cursor shape               | hardcodes `block`                                                               | reports the real shape (underline/bar)    | **vterm**   |
+| D4  | DECTCEM cursor visibility           | always reports visible                                                          | reports real hide/show                    | **vterm**   |
+| D5  | Fancy underline styles (guest only) | guest adapter collapses styles to plain (`createXtermBackend()` preserves them) | reports `underlineStyle`                  | **vterm**   |
+| D6  | Narrowing reflow at `scrollback: 0` | truncates the row, drops the overflow                                           | rewraps downward, content preserved       | **vterm**   |
 
 \* Real terminals disagree on D1 too; single non-ZWJ emoji agree across both.
 \*\* Both guest adapters carry the same hyperlink target in Silvery's `Cell` vocabulary. Only the presentation differs: xterm.js adds an underline, while vterm preserves the link without forcing one. This one bites anything that relies on underline alone to signal a link -- see below.
@@ -79,11 +79,11 @@ xterm.js headless does not report emoji characters as wide (`cell.wide === false
 
 ### OSC 2 title
 
-| Backend  | Behavior                                                       |
-| -------- | -------------------------------------------------------------- |
-| xterm.js | Correctly sets and returns title                               |
-| Ghostty  | Always returns `""` (WASM build has no title change callback)  |
-| vt100    | Limited OSC support; returns a string but does not parse OSC 2 |
+| Backend  | Behavior                                                                          |
+| -------- | --------------------------------------------------------------------------------- |
+| xterm.js | Correctly sets and returns title                                                  |
+| Ghostty  | Sets and returns OSC 0/2 title via `getTitle()` (title push/pop is unimplemented) |
+| vt100    | Limited OSC support; returns a string but does not parse OSC 2                    |
 
 ### Scrollback promotion (vt100 and Ghostty)
 
@@ -104,7 +104,7 @@ These were discovered via `scrollback-cross-backend.fuzz.tsx`, which tees the sa
 
 | Capability       | xterm.js | Ghostty         | vt100 |
 | ---------------- | -------- | --------------- | ----- |
-| Truecolor        | Yes      | Yes             | Yes   |
+| Truecolor        | Yes      | Yes             | No    |
 | Reflow on resize | Yes      | Yes             | No    |
 | Kitty keyboard   | No       | Yes             | No    |
 | OSC 8 hyperlinks | Yes      | Yes             | No    |
@@ -146,13 +146,25 @@ This architecture ensures that:
 
 ### Running
 
-```bash
-# Cross-backend conformance (requires Ghostty WASM)
+::: code-group
+
+```bash [npm]
+# Cross-backend conformance (in a clone of the termless repository)
+npx vitest run tests/cross-backend.test.ts
+
+# Cross-backend scrollback fuzz (in a silvery project with termless)
+FUZZ=1 npx vitest run tests/features/scrollback-cross-backend.fuzz.tsx
+```
+
+```bash [bun]
+# Cross-backend conformance (in a clone of the termless repository)
 bun vitest run tests/cross-backend.test.ts
 
 # Cross-backend scrollback fuzz (in a silvery project with termless)
 FUZZ=1 bun vitest run tests/features/scrollback-cross-backend.fuzz.tsx
 ```
+
+:::
 
 ## See Also
 

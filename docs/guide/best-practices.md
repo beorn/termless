@@ -33,7 +33,7 @@ await expect(term.screen).toContainText("ready>", { timeout: 10000 })
 
 ### Use auto-retry matchers instead of `waitFor()`
 
-All text and terminal matchers auto-retry when `await`ed (Playwright-style). Views are lazy — they re-read from the terminal on every poll. Use these instead of `waitFor()`:
+All text and terminal matchers poll when you pass `{ timeout }` (Playwright-style). Views are lazy — they re-read from the terminal on every poll. Without `{ timeout }`, matchers check synchronously once. Use these instead of `waitFor()`:
 
 ```typescript
 // Best — auto-retry with lazy views, great error messages
@@ -50,14 +50,17 @@ await new Promise((r) => setTimeout(r, 500))
 expect(term.screen).toContainText("ready")
 ```
 
-The `timeout` option (default: 5000ms) controls how long auto-retry polls:
+Always pass `{ timeout }` (in milliseconds) when waiting for asynchronous PTY output:
 
 ```typescript
 // Wait up to 15s for slow startup
 await expect(term.screen).toContainText("loaded", { timeout: 15000 })
 
-// Quick assertion (sync or 5s default)
-await expect(term.screen).toContainText("prompt>")
+// Poll up to 5s for a prompt
+await expect(term.screen).toContainText("prompt>", { timeout: 5000 })
+
+// Without { timeout }, the matcher checks once synchronously (no polling)
+expect(term.screen).toContainText("prompt>")
 ```
 
 For protocol bytes that are consumed by the terminal emulator and do not render as screen text, use the raw output view:
@@ -123,7 +126,7 @@ Most projects should start with the default xterm.js backend via `@termless/test
 
 ### Backend-specific assertions
 
-Some behaviors differ between backends (see the [Backend Capability Matrix](/guide/backends)). Use `term.backend.capabilities` to skip tests that don't apply:
+Some behaviors differ between backends (see the [Backend Capability Matrix](/guide/backends)). Use `term.backend.capabilities` (see [`TerminalCapabilities`](/api/backend#terminalcapabilities) for the full field list, including `truecolor`, `kittyKeyboard`, `kittyGraphics`, `sixel`, `osc8Hyperlinks`, `semanticPrompts`, `reflow`, `unicode`, and `hostHistory`) to skip tests that don't apply:
 
 ```typescript
 test("kitty keyboard protocol", () => {
@@ -207,7 +210,16 @@ tests/
 
 In-memory tests run in milliseconds. PTY tests may take seconds. Use file naming conventions (e.g., `.slow.test.ts`) to run them separately:
 
-```bash
+::: code-group
+
+```bash [npm]
+npx vitest run tests/          # Fast tests only
+npx vitest run tests/*.slow.*  # Slow PTY tests
+```
+
+```bash [bun]
 bun vitest run tests/          # Fast tests only
 bun vitest run tests/*.slow.*  # Slow PTY tests
 ```
+
+:::

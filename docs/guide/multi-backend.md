@@ -13,12 +13,23 @@ If you only need the default xterm.js backend, you don't need any of this. Just 
 
 ## Getting Started
 
-Install the backends you want to test against:
+Install the CLI and the backends you want to test against:
 
-```bash
-bunx termless backends                  # See what's available
+::: code-group
+
+```bash [npm]
+npm install -D @termless/cli
+npx termless backends                          # See what's available
+npx termless backends install ghostty vt100    # Install specific backends
+```
+
+```bash [bun]
+bun add -d @termless/cli
+bunx termless backends                         # See what's available
 bunx termless backends install ghostty vt100   # Install specific backends
 ```
+
+:::
 
 See [Backend Capabilities](/guide/backends) for the full list of backends, their capabilities, and per-backend usage examples. For a comprehensive interactive feature matrix, visit [terminfo.dev](https://terminfo.dev).
 
@@ -89,7 +100,7 @@ Each backend gets its own vitest project with a setup file. This gives you per-b
 import { createXtermBackend } from "@termless/xtermjs"
 
 declare global {
-  var createBackend: () => import("termless").TerminalBackend
+  var createBackend: () => import("@termless/core").TerminalBackend
 }
 
 globalThis.createBackend = () => createXtermBackend()
@@ -100,11 +111,12 @@ globalThis.createBackend = () => createXtermBackend()
 import { createGhosttyBackend, initGhostty } from "@termless/ghostty"
 
 declare global {
-  var createBackend: () => import("termless").TerminalBackend
+  var createBackend: () => import("@termless/core").TerminalBackend
 }
 
-const ghostty = await initGhostty()
-globalThis.createBackend = () => createGhosttyBackend(undefined, ghostty)
+// Initialize Ghostty WASM once; createGhosttyBackend(opts?) accepts optional backend options
+await initGhostty()
+globalThis.createBackend = () => createGhosttyBackend()
 ```
 
 #### Configure vitest workspace
@@ -159,10 +171,19 @@ test("bold text renders as bold", () => {
 
 #### Run
 
-```bash
-bun vitest run              # Runs all workspace projects
+::: code-group
+
+```bash [npm]
+npx vitest run                   # Runs all workspace projects
+npx vitest run --project xterm   # Run xterm only
+```
+
+```bash [bun]
+bun vitest run                   # Runs all workspace projects
 bun vitest run --project xterm   # Run xterm only
 ```
+
+:::
 
 ## What Multi-Backend Testing Catches
 
@@ -192,16 +213,16 @@ renderer is held constant, any pixel difference between two panels is
 attributable to a **parser divergence**, not a rendering-engine difference.
 
 ```bash
-# Side-by-side: one labelled panel per backend.
-termless play demo.tape -b ghostty,xtermjs --compare side-by-side -o compare.png
+# Side-by-side: one labelled panel per backend (with @termless/cli installed; or `bunx termless ...`).
+npx termless play demo.tape -b ghostty,xtermjs --compare side-by-side -o compare.png
 
 # Diff: the backend panels PLUS a "divergence" panel where every pixel that
 # differs between any pair of backends is highlighted red.
-termless play demo.tape -b ghostty,xtermjs --compare diff -o diff.png
+npx termless play demo.tape -b ghostty,xtermjs --compare diff -o diff.png
 
 # Stitched GIF: when -o ends in .gif, every Screenshot command becomes a
 # time-synced frame across all backends.
-termless play demo.tape -b ghostty,xtermjs --compare diff -o compare.gif
+npx termless play demo.tape -b ghostty,xtermjs --compare diff -o compare.gif
 ```
 
 `diff` mode prints the divergent-pixel count:

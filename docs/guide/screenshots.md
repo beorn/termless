@@ -5,9 +5,9 @@ description: Generate SVG and PNG screenshots from terminal state via native can
 
 # Screenshots
 
-Termless generates screenshots from terminal state. SVG is built in with zero dependencies. PNG output flows through `TestTerminal.screenshot()` — an auto-picker that prefers the native canvas pipeline (`@napi-rs/canvas` + ghostty-web WASM, via `@termless/ghostty`) and falls back to `@resvg/resvg-js` on hosts where the native canvas isn't available. There's no Chromium dependency anywhere in the pipeline.
+Termless generates screenshots from terminal state. SVG is built in with zero dependencies. PNG output flows through `TestTerminal.screenshot()` (returned by `createTerminal()` and `createTestTerminal()`) — an auto-picker that prefers the native canvas pipeline (`@napi-rs/canvas` + ghostty-web WASM, via `@termless/ghostty`) and falls back to `@resvg/resvg-js` on hosts where the native canvas isn't available. There's no Chromium dependency by default (headless Chromium via Playwright is only used if you explicitly opt in to the CLI's `--renderer browser`).
 
-For one-off command-output images, use `termless record -o <image> -- <cmd>`. For reproducible docs, demos, and regression fixtures, write a `.tape` and render it with `termless play`. Both paths render from parsed terminal state, so ANSI styling, cursor state, and screen geometry stay inspectable before they become an image.
+For one-off command-output images, use `npx termless record -o <image> -- <cmd>` (after `npm install -D @termless/cli`, or `bunx termless ...`). For reproducible docs, demos, and regression fixtures, write a `.tape` and render it with `npx termless play`. Both paths render from parsed terminal state, so ANSI styling, cursor state, and screen geometry stay inspectable before they become an image.
 
 ## Basic Usage
 
@@ -15,6 +15,7 @@ For one-off command-output images, use `termless record -o <image> -- <cmd>`. Fo
 import { createTerminal } from "@termless/core"
 import { createXtermBackend } from "@termless/xtermjs"
 
+// createTerminal() returns a TestTerminal, which provides screenshot methods
 const term = createTerminal({ backend: createXtermBackend(), cols: 80, rows: 24 })
 term.feed("\x1b[1;38;2;255;85;85mError:\x1b[0m file not found")
 
@@ -108,21 +109,21 @@ Screenshot build.png
 ```
 
 ```bash
-termless play demo.tape -o demo.png --window-bar colorful --padding 18 --margin 24 --margin-fill '#0b1020'
+npx termless play demo.tape -o demo.png --window-bar colorful --padding 18 --margin 24 --margin-fill '#0b1020'
 ```
 
 ## Command Output Captures
 
-For a single command, `termless record -o <image> -- <cmd>` is the shortest path:
+For a single command, `npx termless record -o <image> -- <cmd>` is the shortest path (substitute your own command after `--`):
 
 ```bash
-termless record --cols 100 --rows 30 -o /tmp/listing.png -- ls -la
+npx termless record --cols 100 --rows 30 -o /tmp/listing.png -- ls -la
 ```
 
 This runs the command in a PTY, waits for content, captures the terminal state, and writes SVG or PNG based on the filename extension. Add `--keys` and `--wait-for` for simple interactive captures:
 
 ```bash
-termless record --wait-for "ready>" --keys j,j,Enter -o /tmp/app.svg -- bun km view /path/to/vault
+npx termless record --wait-for "ready>" --keys j,j,Enter -o /tmp/app.svg -- <your-command>
 ```
 
 Use `.tape` when the capture needs setup, timing, hidden commands, multiple screenshots, or a future GIF/APNG/SVG recording.
@@ -159,9 +160,17 @@ All `SvgScreenshotOptions` (`fontFamily`, `fontSize`, `cellWidth`, `cellHeight`,
 
 Install `@termless/ghostty` to enable the native canvas path:
 
-```bash
+::: code-group
+
+```bash [npm]
+npm install -D @termless/ghostty
+```
+
+```bash [bun]
 bun add -d @termless/ghostty
 ```
+
+:::
 
 ```typescript
 const png = await term.screenshot({

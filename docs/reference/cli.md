@@ -17,28 +17,44 @@ For the MCP server tool list, see the [MCP Reference](./mcp).
 ::: code-group
 
 ```bash [npm]
-npm install @termless/cli
+npm install -D @termless/cli
+npx termless --help
 ```
 
 ```bash [bun]
-bun add @termless/cli
+bun add -d @termless/cli
+bunx termless --help
 ```
 
 ```bash [pnpm]
-pnpm add @termless/cli
+pnpm add -D @termless/cli
+pnpm exec termless --help
 ```
 
 ```bash [yarn]
-yarn add @termless/cli
+yarn add -D @termless/cli
+yarn termless --help
 ```
 
 :::
 
-Or run directly:
+With a local dev dependency, run the CLI as `npx termless …` (npm) or `bunx termless …` (Bun). Install globally (`npm install -g @termless/cli`) if you want bare `termless` on your `PATH`.
 
-```bash
-$ bunx termless record -o demo.gif -- bun km view ~/Vault
+Or run one-shot without installing locally (substitute your own command after `--`):
+
+::: code-group
+
+```bash [npm]
+npx -y --package @termless/cli termless record -o demo.gif -- <your-command>
 ```
+
+```bash [bun]
+bunx termless record -o demo.gif -- <your-command>
+```
+
+:::
+
+Examples below use `termless …` as shorthand — prefix with `npx` (or `bunx`) when installed locally.
 
 ## `termless record` {#record}
 
@@ -60,13 +76,15 @@ screenshot flag.
 The `-o` extension picks the format; the format decides whether a renderer
 is involved:
 
-| Extension                      | Format                    | Renderer                          |
-| ------------------------------ | ------------------------- | --------------------------------- |
-| `.gif` `.apng`                 | raster animation          | the renderer — `auto` (see below) |
-| `.png`                         | raster still              | the renderer — `auto` (see below) |
-| `.svg`                         | vector still/animation    | none (vector)                     |
-| `.html`                        | scrubbable browser viewer | none server-side                  |
-| `.ttyz` `.tty` `.tape` `.cast` | recording data            | none                              |
+| Extension                      | Format                                                     | Renderer                          |
+| ------------------------------ | ---------------------------------------------------------- | --------------------------------- |
+| `.gif` `.apng`                 | raster animation                                           | the renderer — `auto` (see below) |
+| `.png`                         | raster still                                               | the renderer — `auto` (see below) |
+| `.svg`                         | vector (1 frame → static SVG; >1 frame → animated CSS SVG) | none (vector)                     |
+| `.html`                        | scrubbable browser viewer                                  | none server-side                  |
+| `.ttyz` `.tty` `.tape` `.cast` | recording data                                             | none                              |
+
+For `.svg`, frame count picks static versus animated automatically: a single captured frame (including `--keys`) writes a still SVG, while 2 or more frames write an animated SVG.
 
 ### Renderers
 
@@ -95,14 +113,23 @@ chosen by `auto` — Chromium is a hundreds-of-MB dependency, too heavy for a
 default or CI. Reach for it for one-off README/blog assets, or as a correctness
 **oracle** (render the same frame via `browser` and `swash`, diff them).
 
-Playwright is an **optional** dependency — a default `bun install` omits it and
+Playwright is an **optional** dependency — a default install omits it and
 `swash`/`resvg`/`canvas` are unaffected. Install it before using `--renderer
 browser`:
 
-```bash
-bun add -d playwright
+::: code-group
+
+```bash [npm]
+npm install -D playwright
 npx playwright install chromium
 ```
+
+```bash [bun]
+bun add -d playwright
+bunx playwright install chromium
+```
+
+:::
 
 Without playwright, `--renderer browser` fails fast with that exact install
 hint.
@@ -111,53 +138,56 @@ hint.
 # Bare record — shows a help gate, then records a live $SHELL on Enter
 $ termless record
 
-# Record a command — no -o → out.gif in the cwd
-$ termless record -- bun km view ~/Vault
+# Record a command — no -o → out.gif in the cwd (substitute your command after --)
+$ termless record -- <your-command>
 
-# Folder bundle — a trailing slash writes out.{rec,gif,cast,tape}
-$ termless record -o demos/ -- bun km view ~/Vault
+# Folder bundle — a trailing slash writes out.{ttyz,gif,cast,tape}
+$ termless record -o demos/ -- <your-command>
 
 # Named files — -o is repeatable; the extension picks the format
-$ termless record -o demo.gif -o demo.cast -- bun km view ~/Vault
+$ termless record -o demo.gif -o demo.cast -- <your-command>
 
 # A single still PNG
-$ termless record -o shot.png -- bun km view ~/Vault
+$ termless record -o shot.png -- <your-command>
 
 # Force the resvg renderer (the common case never touches --renderer)
-$ termless record --renderer resvg -o demo.gif -- bun km view ~/Vault
+$ termless record --renderer resvg -o demo.gif -- <your-command>
 
 # Native raster resolution; default is crisp 2x
-$ termless record --scale 1 -o demo.gif -- bun km view ~/Vault
+$ termless record --scale 1 -o demo.gif -- <your-command>
 
 # Compat capture: record in a real desktop terminal app (macOS)
-$ termless record --compat -o c.png -- bun km view ~/Vault
+$ termless record --compat -o c.png -- <your-command>
 ```
 
 ### Options
 
-| Option                   | Description                                                                         | Default                                 |
-| ------------------------ | ----------------------------------------------------------------------------------- | --------------------------------------- |
-| `-o, --output <path...>` | Output path — extension picks the format, trailing `/` a folder bundle (repeatable) | `out.gif`                               |
-| `--renderer <kind>`      | Raster renderer: `resvg`, `swash`, `canvas`, `browser`, or `auto`                   | `auto`                                  |
-| `-t, --tape <commands>`  | Inline tape commands (scripted mode)                                                | --                                      |
-| `-b, --backend <name>`   | Backend for scripted mode                                                           | vterm                                   |
-| `--cols <n>`             | Terminal columns                                                                    | `80`                                    |
-| `--rows <n>`             | Terminal rows                                                                       | `30`                                    |
-| `--scale <n>`            | Raster resolution multiplier for `.gif`/`.apng`/`.png` — `1` native, `2` retina     | `2`                                     |
-| `--timeout <ms>`         | Interactive duration cap; with `--keys` or `--wait-for`, wait bound                 | Unbounded interactive; `5000` for waits |
-| `--keys <keys>`          | Comma-separated key names to press, then capture a still                            | --                                      |
-| `--wait-for <text>`      | Interactive: stop on text; `--keys`: wait before keys (default: `content`)          | --                                      |
-| `--text`                 | Print terminal text to stdout                                                       | off                                     |
-| `--chrome <style>`       | Window chrome on rendered output: `none`, `macos`, `windows`                        | `none`                                  |
-| `--title <text>`         | Title text in the window chrome bar                                                 | the command                             |
-| `--compat`               | Compat capture — record in a real desktop terminal app                              | off                                     |
-| `--terminal <name>`      | Compat terminal app: `ghostty`, `kitty`, `iterm`, `terminal`                        | auto-detect                             |
-| `--cwd <path>`           | Working directory for the recorded command (with `--compat`)                        | --                                      |
+| Option                   | Description                                                                         | Default                                          |
+| ------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `-o, --output <path...>` | Output path — extension picks the format, trailing `/` a folder bundle (repeatable) | `out.gif`                                        |
+| `--renderer <kind>`      | Raster renderer: `resvg`, `swash`, `canvas`, `browser`, or `auto`                   | `auto`                                           |
+| `-t, --tape <commands>`  | Inline tape commands (scripted mode)                                                | --                                               |
+| `-b, --backend <name>`   | Terminal emulator backend                                                           | `ghostty` (live) / `vterm` (scripted tape, keys) |
+| `--cols <n>`             | Terminal columns                                                                    | `80`                                             |
+| `--rows <n>`             | Terminal rows                                                                       | `30`                                             |
+| `--scale <n>`            | Raster resolution multiplier for `.gif`/`.apng`/`.png` — `1` native, `2` retina     | `2`                                              |
+| `--timeout <ms>`         | Interactive duration cap; with `--keys` or `--wait-for`, wait bound                 | Unbounded interactive; `5000` for waits          |
+| `--keys <keys>`          | Comma-separated key names to press, then capture a still                            | --                                               |
+| `--wait-for <text>`      | Interactive: stop on text; `--keys`: wait before keys (default: `content`)          | --                                               |
+| `--text`                 | Print terminal text to stdout                                                       | off                                              |
+| `--raw`                  | Preserve terminal protocol responses (skip filtering)                               | off                                              |
+| `--show-keys`            | Overlay keystroke badges on image frames                                            | off                                              |
+| `--frames-dir <path>`    | Frame trace sidecar directory for `.tape` output                                    | `<tape>.frames`                                  |
+| `--no-frames`            | Do not write a `.frames` sidecar next to `.tape` output                             | off                                              |
+| `--theme <name>`         | Color theme for screenshots (e.g. `dracula`, `nord`, `monokai`)                     | --                                               |
+| `--chrome <style>`       | Window chrome on rendered output: `none`, `macos`, `windows`                        | `none`                                           |
+| `--live-chrome <style>`  | Window chrome on the live recorder preview: `none`, `macos`, `windows`              | `macos` (bare); follows `--chrome`               |
+| `--title <text>`         | Title text in the window chrome bar                                                 | the command                                      |
+| `--compat`               | Compat capture — record in a real desktop terminal app                              | off                                              |
+| `--terminal <name>`      | Compat terminal app: `ghostty`, `kitty`, `iterm`, `terminal`                        | auto-detect                                      |
+| `--cwd <path>`           | Working directory for the recorded command (with `--compat`)                        | --                                               |
 
-`record`'s defaults are tuned for a README-droppable artifact: the `ghostty`
-backend (truecolor + real glyph shaping), `80×30` (GitHub renders README
-images at ~880px content width), ~12 fps, and a ~300-frame cap so a long
-session never produces a 50 MB GIF. Power users override every default.
+A live recording uses `ghostty`, a scripted one (tape, keys) uses `vterm`; `-b` picks another. Other defaults are tuned for a README-droppable artifact: `80×30` (GitHub renders README images at ~880px content width), ~12 fps, and a ~300-frame cap so a long session never produces a 50 MB GIF. Power users override every default.
 
 `--scale` controls raster resolution for `.gif`, `.apng`, and `.png` output.
 The default `2` writes retina-size artifacts that downscale cleanly in GitHub
@@ -182,11 +212,11 @@ left-aligns it.
 
 ```bash
 # A framed GIF, ready to drop into a README
-$ termless record --chrome macos -o demo.gif -- bun km view ~/Vault
+$ termless record --chrome macos -o demo.gif -- <your-command>
 
 # A Windows-style framed still, with a custom title
-$ termless record --chrome windows --title "km — Knowledge Machine" \
-    --keys "j,j,Enter" -o shot.png -- bun km view ~/Vault
+$ termless record --chrome windows --title "My App" \
+    --keys "j,j,Enter" -o shot.png -- <your-command>
 ```
 
 ### Compat capture (macOS) {#compat}
@@ -197,16 +227,16 @@ runs the command after `--`, screenshots the window, and cleans up. Pixel-perfec
 for that terminal plus the user's font and theme.
 
 ```bash
-$ termless record --compat -- bun km view ~/Vault
-$ termless record --compat --terminal ghostty --cols 140 --rows 40 -o c.png -- bun km
+$ termless record --compat -- <your-command>
+$ termless record --compat --terminal ghostty --cols 140 --rows 40 -o c.png -- <your-command>
 ```
 
 The program gets its words as you typed them. To run a shell line, name the shell:
-`-- bash -c 'cd app && bun start'`.
+`-- bash -c 'cd app && npm start'`.
 
 Compat capture is macOS-only and needs a GUI session plus Screen Recording
-permission. For routine visual iteration use plain `record` (the resvg
-renderer) — the compat path is slow and pops a real window.
+permission. For routine visual iteration use plain `record` (`auto` renderer:
+`swash` with `resvg` fallback) — the compat path is slow and pops a real window.
 
 See [Recording Sessions](../guide/recording-sessions) for detailed usage.
 
@@ -237,8 +267,8 @@ animation format and a file sink. See
 
 ## `termless play` {#play}
 
-Re-execute a recording into a terminal. Accepts any recording format. Produce
-terminal text, screenshots, or animated output.
+Re-execute a recording into a terminal. Accepts `.cast`, `.tty`/`.ttyz`, `.tape`,
+and `-` (stdin). Produce terminal text, screenshots, or animated output.
 
 ```bash
 # Play a recording (prints terminal text)
@@ -250,20 +280,31 @@ $ termless play --source=io demo.tty
 # Generate an animated GIF
 $ termless play -o demo.gif demo.tape
 
-# Generate an animated SVG
+# Generate an animated SVG (static for 1 frame, animated for >1 frame)
 $ termless play -o demo.svg demo.tape
 ```
 
 ### Options
 
-| Option                 | Description                                                    | Default |
-| ---------------------- | -------------------------------------------------------------- | ------- |
-| `-o, --output <path>`  | Output file, format detected from extension                    | --      |
-| `-b, --backend <name>` | Backend(s), comma-separated; use `all` for every ready backend | vterm   |
-| `--compare <mode>`     | Comparison mode — a thin alias for `termless compare`          | --      |
-| `--cols <n>`           | Override terminal columns                                      | --      |
-| `--rows <n>`           | Override terminal rows                                         | --      |
-| `--source <track>`     | Native source: `auto`, `commands`, or `io`                     | auto    |
+| Option                   | Description                                                                        | Default |
+| ------------------------ | ---------------------------------------------------------------------------------- | ------- |
+| `-o, --output <path...>` | Output file(s), format detected from extension (repeatable)                        | --      |
+| `-b, --backend <name>`   | Backend(s), comma-separated; use `all` for every ready backend                     | `vterm` |
+| `--compare <mode>`       | Comparison mode: `side-by-side`, `diff`, `separate`, `grid` (delegates to compare) | --      |
+| `--cols <n>`             | Override terminal columns                                                          | --      |
+| `--rows <n>`             | Override terminal rows                                                             | --      |
+| `--show-keys`            | Overlay keystroke badges on frames                                                 | off     |
+| `--theme <name>`         | Color theme for screenshots (e.g. `dracula`, `nord`, `monokai`)                    | --      |
+| `--padding <n>`          | Padding between content and SVG edge in px                                         | --      |
+| `--border-radius <n>`    | Border radius for the SVG in px                                                    | --      |
+| `--window-bar <style>`   | Window bar style: `none`, `rings`, `colorful`                                      | --      |
+| `--window-bar-size <n>`  | Window bar height in px                                                            | `40`    |
+| `--margin <n>`           | Outer margin in px                                                                 | --      |
+| `--margin-fill <color>`  | Outer margin fill color (e.g. `#1a1a2e`)                                           | --      |
+| `--speed <n>`            | Playback speed multiplier (e.g. `2` for 2x)                                        | --      |
+| `--source <track>`       | Native source: `auto`, `commands`, or `io`                                         | `auto`  |
+| `--framerate <n>`        | Output framerate in FPS                                                            | --      |
+| `--frame-replay`         | Replay the tape's recorded `.frames` sidecar without spawning a PTY                | off     |
 
 For `.tty` and `.ttyz`, auto prefers non-empty commands. If none exist, play
 prints `replaying from io (no commands present)` and replays the io track.
@@ -273,33 +314,38 @@ Other input formats reject `--source` instead of silently ignoring it.
 A recording may type into the terminal and set its size, looks and speed. It may
 not start a program (`Set Shell`) or choose where files go (`Set Frames`, a
 `Screenshot` with a path): `play` refuses it. Use your own `.tape` for that, and
-play only tapes you trust. `play` and `compare` read only a `.tape` file, or stdin
-(`-`), as a tape; a file with an ending they don't know is refused.
+play only tapes you trust. Outside `.cast`, `.tty`, and `.ttyz`, `play` and
+`compare` only parse `.tape` files or stdin (`-`) as tapes; files with an
+unknown extension are refused.
 
 ## `termless compare` {#compare}
 
 Play one recording across two or more backends and diff the results — "does my
 TUI look the same in every terminal?" `compare` shares its execution core with
-`play`; `play --compare <mode>` is a thin alias for it.
+`play`; `play --compare <mode>` is a thin alias for it. `-b` is required with
+at least two backends (or `-b all`); omitting `-b` or passing a single backend
+exits with an error.
 
 ```bash
-# Side-by-side comparison
-$ termless compare demo.tape -b vterm,ghostty --compare side-by-side -o comparison.svg
+# Side-by-side comparison (default mode)
+$ termless compare demo.tape -b vterm,ghostty -o comparison.png
 
-# Compare every installed, ready backend
-$ termless compare demo.tape -b all --compare grid -o all-backends.svg
+# Compare every installed, ready backend (legacy SVG grid)
+$ termless compare demo.tape -b all --mode grid -o all-backends.svg
 
 # Diff mode — pixel-diff overlays against the baseline backend
-$ termless compare demo.tape -b vterm,ghostty --compare diff -o diff.svg
+$ termless compare demo.tape -b vterm,ghostty --mode diff -o diff.png
 ```
 
 ### Options
 
-| Option                 | Description                                                    | Default |
-| ---------------------- | -------------------------------------------------------------- | ------- |
-| `-b, --backend <name>` | Backend(s), comma-separated; use `all` for every ready backend | vterm   |
-| `--compare <mode>`     | `separate`, `side-by-side`, `grid`, `diff`                     | --      |
-| `-o, --output <path>`  | Output file or directory                                       | --      |
+| Option                 | Description                                                                | Default        |
+| ---------------------- | -------------------------------------------------------------------------- | -------------- |
+| `-b, --backend <name>` | Backends, comma-separated (at least two; or `all` for every ready backend) | _(required)_   |
+| `--mode <mode>`        | Comparison mode: `side-by-side`, `diff`, `separate`, `grid`                | `side-by-side` |
+| `-o, --output <path>`  | Output file, format by extension (`.png` / `.gif` / `.svg`) or directory   | --             |
+| `--cols <n>`           | Override terminal columns                                                  | --             |
+| `--rows <n>`           | Override terminal rows                                                     | --             |
 
 See [Recording Sessions](../guide/recording-sessions) for the comparison modes.
 

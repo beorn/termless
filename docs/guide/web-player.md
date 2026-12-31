@@ -12,11 +12,27 @@ description: Embed .cast and .tape terminal playback in browser docs with @terml
 
 ## Install
 
-```bash
+::: code-group
+
+```bash [npm]
+npm install @termless/web-player
+```
+
+```bash [bun]
 bun add @termless/web-player
 ```
 
-Import xterm.js CSS once in the page or app:
+```bash [pnpm]
+pnpm add @termless/web-player
+```
+
+```bash [yarn]
+yarn add @termless/web-player
+```
+
+:::
+
+Import xterm.js CSS once in the page or app (`@xterm/xterm` is a direct dependency of `@termless/web-player`; with strict package managers such as pnpm, install `@xterm/xterm` directly if your bundler requires a top-level import):
 
 ```typescript
 import "@xterm/xterm/css/xterm.css"
@@ -28,9 +44,9 @@ import "@xterm/xterm/css/xterm.css"
 import "@xterm/xterm/css/xterm.css"
 import { createTermlessPlayer } from "@termless/web-player/browser"
 
-const source = await fetch("/demos/km.cast").then((response) => response.text())
+const source = await fetch("/demos/demo.cast").then((response) => response.text())
 const player = createTermlessPlayer(document.querySelector("#terminal")!, source, {
-  filename: "km.cast",
+  filename: "demo.cast",
 })
 
 await player.play()
@@ -55,9 +71,9 @@ Use `player.state()` to read `{ status, currentTimeMs, durationMs }`.
 ```typescript
 import { createTermlessPlayer } from "@termless/web-player/browser"
 
-const tape = await fetch("/demos/km.tape").then((response) => response.text())
+const tape = await fetch("/demos/demo.tape").then((response) => response.text())
 const player = createTermlessPlayer(document.querySelector("#terminal")!, tape, {
-  filename: "km.tape",
+  filename: "demo.tape",
   defaultTypingSpeed: 30,
 })
 ```

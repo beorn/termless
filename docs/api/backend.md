@@ -115,6 +115,8 @@ interface TerminalCapabilities {
   semanticPrompts: boolean
   unicode: string // e.g. "15.1"
   reflow: boolean // Text reflow on resize
+  productViewport?: { available: false; reason: string } // Audited absence of a viewport
+  hostHistory?: { available: false; reason: string } // Audited absence of scrollback history
   extensions: Set<string> // Optional extension identifiers
 }
 ```
@@ -140,9 +142,9 @@ Uses `@xterm/headless` for in-process terminal emulation. No browser needed.
 ```typescript
 import { createGhosttyBackend, initGhostty } from "@termless/ghostty"
 
-// WASM must be loaded first
-const ghostty = await initGhostty()
-const backend = createGhosttyBackend(undefined, ghostty)
+// WASM must be loaded once before creating a Ghostty backend
+await initGhostty()
+const backend = createGhosttyBackend()
 backend.init({ cols: 80, rows: 24 })
 ```
 
@@ -274,7 +276,6 @@ interface OscMetadataExtension {
   getNotifications(): readonly string[]
 }
 
-// Track A compatibility read; migrate onto Emulator with TerminalBackend at A4b.
 // "semantic-marks" declares starts; "semantic-command-end" declares ends.
 interface SemanticStartMark {
   readonly type: "prompt" | "command" | "output"
@@ -291,7 +292,6 @@ interface SemanticMarkExtension {
   getSemanticMarks(): readonly SemanticMark[]
 }
 
-// Track A compatibility read; migrate onto Emulator or delete with TerminalBackend at A4b.
 // Extension name "sixel-storage"; storage is not raster rendering.
 interface SixelStorageExtension {
   getSixelImages(): readonly {

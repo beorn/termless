@@ -27,7 +27,7 @@ features:
   - title: SVG & PNG Screenshots
     details: "Generate terminal screenshots as SVG or PNG. Default PNG uses optional @resvg/resvg-js; browser-shaped PNGs can use optional Playwright/Chromium."
   - title: Fast & Headless
-    details: "Pure in-process terminal emulation. Unit-style feed/assert tests typically run under 1ms; PTY, browser, and OS-level tests trade speed for realism. No Chromium, no ffmpeg."
+    details: "Pure in-process terminal emulation. Unit-style feed/assert tests typically run under 1ms; PTY, browser, and OS-level tests trade speed for realism. No Chromium by default, no ffmpeg."
 ---
 
 ## Quick Start
@@ -35,19 +35,19 @@ features:
 ::: code-group
 
 ```bash [npm]
-npm install -D @termless/test
+npm install -D vitest @termless/test
 ```
 
 ```bash [bun]
-bun add -d @termless/test
+bun add -d vitest @termless/test
 ```
 
 ```bash [pnpm]
-pnpm add -D @termless/test
+pnpm add -D vitest @termless/test
 ```
 
 ```bash [yarn]
-yarn add -D @termless/test
+yarn add -D vitest @termless/test
 ```
 
 :::
@@ -100,17 +100,17 @@ test("inspect what string matching can't see", () => {
 
 ## Recording Sessions
 
-Capture a terminal session as a Recording, then play it back as animated output -- no ffmpeg, no Chromium, no external tools:
+Capture a terminal session as a Recording, then play it back as animated output -- no ffmpeg, no Chromium by default (install `@termless/cli` and run via `npx termless` or `bunx termless`):
 
 ```bash
 # Record a command to a recording
-$ termless record -o demo.tape -- ls -la
+$ npx termless record -o demo.tape -- ls -la
 
 # Play it back as an animated GIF
-$ termless play -o demo.gif demo.tape
+$ npx termless play -o demo.gif demo.tape
 
 # Compare across backends — same recording, different emulators
-$ termless compare demo.tape -b vterm,ghostty --compare side-by-side
+$ npx termless compare demo.tape -b vterm,ghostty --mode side-by-side
 ```
 
 Output formats: GIF, animated SVG, APNG, PNG -- all rendered with pure JS encoders. See [Recording Sessions](/guide/recording-sessions) for full details.
@@ -169,12 +169,25 @@ Most test suites start with `@termless/test`. Add backend packages for [multi-ba
 
 ### Backend Management CLI
 
-```bash
-$ bunx termless backends                       # List all backends and install status
-$ bunx termless backends install               # Install default backends
-$ bunx termless backends install ghostty       # Install a specific backend
-$ bunx termless doctor                         # Health check installed backends
+::: code-group
+
+```bash [npm]
+npm install -D @termless/cli
+npx termless backends                       # List all backends and install status
+npx termless backends install               # Install default backends
+npx termless backends install ghostty       # Install a specific backend
+npx termless doctor                         # Health check installed backends
 ```
+
+```bash [bun]
+bun add -d @termless/cli
+bunx termless backends                      # List all backends and install status
+bunx termless backends install              # Install default backends
+bunx termless backends install ghostty      # Install a specific backend
+bunx termless doctor                        # Health check installed backends
+```
+
+:::
 
 ### Two Ways to Choose a Backend
 
@@ -195,18 +208,20 @@ const term = createTerminal({ backend: b })
 
 Every backend wraps a real terminal emulator and implements the same interface — write once, test everywhere:
 
-| Backend            | Engine                  | Highlights                                                                           | Type   |
-| ------------------ | ----------------------- | ------------------------------------------------------------------------------------ | ------ |
-| **xtermjs**        | @xterm/headless 6.0     | VS Code's terminal. Most mature, zero native deps.                                   | JS     |
-| **ghostty**        | ghostty-web 0.4         | Modern GPU-accelerated parser. Best standards compliance, Kitty keyboard protocol.   | WASM   |
-| **vt100**          | (built-in)              | Pure TypeScript, zero dependencies. Fastest backend, ideal for CI.                   | JS     |
-| **alacritty**      | alacritty_terminal 0.26 | Rust parser via napi-rs. Strong reflow behavior.                                     | Native |
-| **wezterm**        | tattoy-wezterm-term     | Broadest protocol support: sixel graphics, semantic prompts, Kitty keyboard.         | Native |
-| **peekaboo**       | (OS automation)         | Tests against a real terminal app via OS accessibility APIs. macOS only.             | OS     |
-| **vt100-rust**     | vt100 0.15 (Rust)       | Reference Rust implementation — cross-validates the TS vt100 backend.                | Native |
-| **libvterm**       | libvterm (neovim)       | Neovim's C VT parser via WASM. Different implementation = different bugs found.      | WASM   |
-| **ghostty-native** | ghostty-vt Zig 1.3.1    | Native Ghostty via napigen N-API bindings. Same parser as ghostty, no WASM overhead. | Native |
-| **kitty**          | kitty (C, GPL source)   | Kitty's parser built from source. Only backend with Kitty graphics protocol.         | Native |
+| Backend            | Engine                                     | Highlights                                                                           | Type   |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------ | ------ |
+| **xtermjs**        | @xterm/headless 6.0                        | VS Code's terminal. Most mature, zero native deps.                                   | JS     |
+| **ghostty**        | ghostty-web 0.4                            | Modern GPU-accelerated parser. Best standards compliance, Kitty keyboard protocol.   | WASM   |
+| **vt100**          | vt100.js (built-in)                        | Pure TypeScript, zero dependencies. Fastest backend, ideal for CI.                   | JS     |
+| **vt220**          | vt220.js                                   | Pure TypeScript VT220 emulator library.                                              | JS     |
+| **vterm**          | vterm.js                                   | Full-featured pure TypeScript emulator targeting full VT standards coverage.         | JS     |
+| **alacritty**      | alacritty_terminal 0.26                    | Rust parser via napi-rs. Strong reflow behavior.                                     | Native |
+| **wezterm**        | tattoy-wezterm-term (fork of wezterm-term) | Broadest protocol support: sixel graphics, semantic prompts, Kitty keyboard.         | Native |
+| **peekaboo**       | (OS automation)                            | Tests against a real terminal app via OS accessibility APIs. macOS only.             | OS     |
+| **vt100-rust**     | vt100 0.18.1 (Rust)                        | Reference Rust implementation — cross-validates the TS vt100 backend.                | Native |
+| **libvterm**       | libvterm (neovim)                          | Neovim's C VT parser via WASM. Different implementation = different bugs found.      | WASM   |
+| **ghostty-native** | ghostty-vt Zig 1.3.1                       | Native Ghostty via napigen N-API bindings. Same parser as ghostty, no WASM overhead. | Native |
+| **kitty**          | kitty (C, GPL source)                      | Kitty's parser built from source. Only backend that decodes Kitty graphics pixels.   | Native |
 
 See [Backend Capabilities](/guide/backends) for the full feature matrix, per-backend details, and usage examples (factory function + string name).
 
@@ -219,8 +234,10 @@ See [Backend Capabilities](/guide/backends) for the full feature matrix, per-bac
 | `@termless/xtermjs`        | xterm.js backend via `@xterm/headless`                                    |
 | `@termless/ghostty`        | Ghostty backend via `ghostty-web` WASM                                    |
 | `@termless/vt100`          | Pure TypeScript VT100 emulator, zero native deps                          |
+| `@termless/vt220`          | Pure TypeScript VT220 emulator, zero native deps                          |
+| `@termless/vterm`          | Full-featured pure TypeScript terminal emulator (`vterm.js`)              |
 | `@termless/alacritty`      | Alacritty backend via `alacritty_terminal` (napi-rs)                      |
-| `@termless/wezterm`        | WezTerm backend via `wezterm-term` (napi-rs)                              |
+| `@termless/wezterm`        | WezTerm backend via `tattoy-wezterm-term` (fork of `wezterm-term`)        |
 | `@termless/peekaboo`       | OS-level terminal automation (xterm.js + real app)                        |
 | `@termless/web-player`     | Browser xterm.js player for `.cast` / `.tape` playback                    |
 | `@termless/vt100-rust`     | Rust vt100 crate via napi-rs (reference implementation)                   |
@@ -236,7 +253,7 @@ See [Backend Capabilities](/guide/backends) for the full feature matrix, per-bac
 | Speed                 | &lt;1ms/unit-style test (in-memory, no PTY) | &lt;1ms/test          | ~100ms+/test   |
 | Terminal internals    | Scrollback, cursor, modes, cell attrs       | None                  | N/A            |
 | ANSI awareness        | Full (colors, bold, cursor)                 | None                  | N/A            |
-| Multi-backend         | 10 terminal emulators                       | N/A                   | 3 browsers     |
+| Multi-backend         | 12 terminal emulators                       | N/A                   | 3 browsers     |
 | Protocol capabilities | Kitty, sixel, OSC 8, reflow                 | None                  | N/A            |
 | Wide char support     | Cell-level width tracking                   | Broken                | N/A            |
 | Screenshots           | SVG + PNG; optional browser PNG             | None                  | PNG (Chromium) |

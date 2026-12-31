@@ -16,7 +16,7 @@ Built alongside [silvery](https://silvery.dev), a React TUI framework, but works
 - **21+ Vitest matchers** -- text, cell style, cursor, mode, scrollback, and snapshot matchers
 - **SVG & PNG screenshots** -- fast default renderers (PNG via optional `@resvg/resvg-js`), plus optional Playwright/Chromium rendering for browser-shaped text
 - **PTY support** -- spawn real processes, send keypresses, wait for output
-- **Fast** -- typically under 1ms per unit-style test (in-memory backend, no PTY). No Chromium, no subprocesses
+- **Fast** -- typically under 1ms per unit-style test (in-memory backend, no PTY). No Chromium by default (optional for browser-shaped PNGs), no subprocesses
 - **Recording & Playback** -- record terminal sessions as `.tape` files, play back as GIF, animated SVG, APNG, or asciicast. Cross-terminal comparison in one command
 - **Automation tooling** -- `termless record` / `termless play` for scripting, plus an optional MCP server for AI agents
 
@@ -61,7 +61,7 @@ console.log(term.screen.getText()) // visible area
 console.log(term.scrollback.getText()) // history above screen
 console.log(term.row(0).getText()) // first row
 console.log(term.lastRow().getText()) // last row
-console.log(term.out.getText()) // raw output bytes, including OSC/APC/CSI protocols
+console.log(term.output.getText()) // raw output bytes, including OSC/APC/CSI protocols
 
 const svg = term.screenshotSvg()
 const png = await term.screenshot() // auto-picker: native canvas (@napi-rs/canvas + ghostty-web) with resvg fallback
@@ -149,7 +149,7 @@ expect(term.screen).toContainText("Hello")
 expect(term.row(0)).toHaveText("Title")
 expect(term.screen).toMatchLines(["Line 1", "Line 2"])
 
-// Style matchers work on CellView
+// Style matchers work on Cell
 expect(term.cell(0, 0)).toBeBold()
 expect(term.cell(0, 0)).toHaveFg("#ff0000")
 expect(term.cell(2, 5)).toHaveUnderline("curly")
@@ -159,8 +159,8 @@ expect(term).toHaveCursorAt(5, 0)
 expect(term).toBeInMode("altScreen")
 expect(term).toHaveTitle("My App")
 
-// Raw output matchers work on term.out for protocol bytes that do not render
-await expect(term.out).toContainOutput("\x1b_G", { timeout: 5000 })
+// Raw output matchers work on term.output for protocol bytes that do not render
+await expect(term.output).toContainOutput("\x1b_G", { timeout: 5000 })
 ```
 
 ## Matchers Reference
@@ -175,7 +175,7 @@ await expect(term.out).toContainOutput("\x1b_G", { timeout: 5000 })
 
 ### Raw Output Matchers (on RawOutput)
 
-Use `term.out` when you need the literal output stream before terminal parsing, such as Kitty graphics APC packets, OSC clipboard/title sequences, CSI mode toggles, or other protocols that may leave no visible cells.
+Use `term.output` when you need the literal output stream before terminal parsing, such as Kitty graphics APC packets, OSC clipboard/title sequences, CSI mode toggles, or other protocols that may leave no visible cells.
 
 | Matcher                 | Description                                                 |
 | ----------------------- | ----------------------------------------------------------- |
@@ -183,11 +183,11 @@ Use `term.out` when you need the literal output stream before terminal parsing, 
 
 ```typescript
 term.feed("\x1b_Ga=p,i=7;payload\x1b\\")
-await expect(term.out).toContainOutput("\x1b_Ga=p", { timeout: 5000 })
-term.out.clear() // useful before asserting cleanup/delete protocol output
+await expect(term.output).toContainOutput("\x1b_Ga=p", { timeout: 5000 })
+term.output.clear() // useful before asserting cleanup/delete protocol output
 ```
 
-### Cell Style Matchers (on CellView)
+### Cell Style Matchers (on Cell)
 
 | Matcher                   | Description                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
@@ -218,7 +218,8 @@ term.out.clear() // useful before asserting cleanup/delete protocol output
 ## Installation
 
 ```bash
-npm install -D @termless/test               # Vitest matchers + fixtures (bundles default xterm.js fixture)
+npm install -D vitest @termless/test         # Vitest runner + matchers/fixtures (bundles default xterm.js fixture)
+npm install -D @termless/cli                 # Optional: CLI (`npx termless ...`) and MCP server
 npm install -D @resvg/resvg-js              # Optional: PNG screenshot support
 npm install -D playwright                    # Optional: browser-shaped PNG screenshots
 npx playwright install chromium              # Optional: Chromium binary for browser-shaped PNG screenshots
@@ -227,19 +228,22 @@ npm install node-pty                         # Optional: PTY support on Node.js 
 
 ### Available Backends
 
-Every backend implements the same `TerminalBackend` interface — write tests once, run against any:
+All 12 backends implement the same `TerminalBackend` interface — write tests once, run against any:
 
-| Backend        | Engine                  | What It Is                                                                               | Type   | Default |
-| -------------- | ----------------------- | ---------------------------------------------------------------------------------------- | ------ | ------- |
-| **xtermjs**    | @xterm/headless 6.0     | The terminal emulator inside VS Code. Most battle-tested.                                | JS     | Yes     |
-| **ghostty**    | ghostty-web 0.4         | Ghostty's GPU-accelerated VT parser via WASM. Best standards compliance, Kitty keyboard. | WASM   | Yes     |
-| **vt100**      | (built-in)              | Pure TypeScript, zero dependencies. Lightning fast, great for CI.                        | JS     | Yes     |
-| **alacritty**  | alacritty_terminal 0.25 | Alacritty's Rust VT parser via napi-rs. Strong reflow.                                   | Native | No      |
-| **wezterm**    | wezterm-term            | WezTerm's parser — broadest feature set: sixel, semantic prompts.                        | Native | No      |
-| **peekaboo**   | (OS automation)         | Launches a real terminal app, captures via OS accessibility APIs. macOS only.            | OS     | No      |
-| **vt100-rust** | vt100 0.15 (Rust)       | Reference Rust implementation — cross-validates the TS vt100 backend.                    | Native | No      |
-| **libvterm**   | libvterm (neovim)       | Neovim's C VT parser via WASM. Different implementation = different bugs found.          | WASM   | No      |
-| **kitty**      | kitty (C, GPL source)   | Kitty's parser built from source. Only backend with Kitty graphics protocol.             | Native | No      |
+| Backend            | Engine                                     | What It Is                                                                                    | Type   | Default |
+| ------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------- | ------ | ------- |
+| **xtermjs**        | @xterm/headless 6.0                        | The terminal emulator inside VS Code. Most battle-tested.                                     | JS     | Yes     |
+| **ghostty**        | ghostty-web 0.4                            | Ghostty's GPU-accelerated VT parser via WASM. Best standards compliance, Kitty keyboard.      | WASM   | Yes     |
+| **vt100**          | vt100.js (built-in)                        | Pure TypeScript, zero dependencies. Lightning fast, great for CI.                             | JS     | Yes     |
+| **vt220**          | vt220.js                                   | Pure TypeScript VT220 emulator library.                                                       | JS     | No      |
+| **vterm**          | vterm.js                                   | Full-featured pure TypeScript terminal emulator with complete VT standards coverage.          | JS     | No      |
+| **alacritty**      | alacritty_terminal 0.26                    | Alacritty's Rust VT parser via napi-rs. Strong reflow.                                        | Native | No      |
+| **wezterm**        | tattoy-wezterm-term (fork of wezterm-term) | WezTerm's parser — broadest feature set: sixel, semantic prompts.                             | Native | No      |
+| **peekaboo**       | (OS automation)                            | Launches a real terminal app, captures via OS accessibility APIs. macOS only.                 | OS     | No      |
+| **vt100-rust**     | vt100 0.18.1 (Rust)                        | Reference Rust implementation — cross-validates the TS vt100 backend.                         | Native | No      |
+| **libvterm**       | libvterm (neovim)                          | Neovim's C VT parser via WASM. Different implementation = different bugs found.               | WASM   | No      |
+| **ghostty-native** | ghostty-vt Zig (napigen N-API)             | Native Ghostty VT parser without WASM overhead.                                               | Native | No      |
+| **kitty**          | kitty (C, GPL source)                      | Kitty's parser built from source. Only backend that decodes and stores Kitty graphics pixels. | Native | No      |
 
 See the [Backend Capability Matrix](https://termless.dev/guide/backends) for detailed per-backend features, limitations, and usage examples (factory function + string name).
 
@@ -247,14 +251,20 @@ Ghostty's `getUnhandledSequences()` reports OSC command numbers from its engine 
 
 ### Backend Management
 
-Termless includes a Playwright-inspired CLI for managing backends. `backends.json` pins all versions — upgrade termless, upgrade all backends:
+Termless includes a Playwright-inspired CLI (`@termless/cli`) for managing backends. `backends.json` pins all versions — upgrade termless, upgrade all backends:
 
 ```bash
-bunx termless backends                       # List all backends and install status
-bunx termless backends install               # Install default backends (xtermjs, ghostty, vt100)
-bunx termless backends install ghostty alacritty  # Install specific backends
-bunx termless doctor                         # Health check all installed backends
-bunx termless backends update                # Check upstream for newer versions
+# With npm (after `npm install -D @termless/cli`, or replace `npx` with `npx -y --package @termless/cli`)
+npx termless backends                             # List all backends and install status
+npx termless backends install                     # Install default backends (xtermjs, ghostty, vt100)
+npx termless backends install ghostty alacritty   # Install specific backends
+npx termless doctor                               # Health check all installed backends
+npx termless backends update                      # Check upstream for newer versions
+
+# With Bun
+bunx termless backends
+bunx termless backends install ghostty alacritty
+bunx termless doctor
 ```
 
 ### Terminal Census
@@ -337,11 +347,14 @@ export default [
 ```
 
 ```typescript
-// test/setup-xterm.ts                         // test/setup-ghostty.ts
-import { createXtermBackend }                  import { createGhosttyBackend }
-  from "@termless/xtermjs"                       from "@termless/ghostty"
-globalThis.createBackend =                     globalThis.createBackend =
-  () => createXtermBackend()                     () => createGhosttyBackend()
+// test/setup-xterm.ts
+import { createXtermBackend } from "@termless/xtermjs"
+globalThis.createBackend = () => createXtermBackend()
+
+// test/setup-ghostty.ts — Ghostty WASM must be initialized once before createGhosttyBackend()
+import { initGhostty, createGhosttyBackend } from "@termless/ghostty"
+await initGhostty()
+globalThis.createBackend = () => createGhosttyBackend()
 
 // test/setup-vt100.ts — pure TypeScript, zero native deps
 import { createVt100Backend } from "@termless/vt100"
@@ -352,10 +365,11 @@ Your tests use `globalThis.createBackend()` and run against every configured bac
 
 ## Cross-Backend Conformance
 
-All backends are tested for conformance via `cross-backend.test.ts` — text rendering, SGR styles, cursor positioning, modes, scrollback, capabilities, key encoding, unicode, and cross-backend output comparison. Run with:
+All backends are tested for conformance via `cross-backend.test.ts` (in the termless repository) — text rendering, SGR styles, cursor positioning, modes, scrollback, capabilities, key encoding, unicode, and cross-backend output comparison. Run from a clone of the repository with:
 
 ```bash
-bun vitest run tests/cross-backend.test.ts
+npx vitest run tests/cross-backend.test.ts   # npm / Node
+bun vitest run tests/cross-backend.test.ts   # Bun
 ```
 
 ## Conformance corpus
@@ -366,7 +380,14 @@ Today that's two borrowed suites, both MIT: [Ghostty](https://github.com/ghostty
 
 Engine gaps are data, not red tests. `known-gaps.json` maps `<backend>::<suite>::<case>` to a reason, and the ledger ratchets both ways: an un-ledgered failure fails the build (regression or new case), and a ledgered gap that starts passing _also_ fails, until someone removes the entry.
 
-**Grading your own backend:** implement `TerminalBackend`, add a `[name, factory]` entry next to the existing ones in `tests/corpus-conformance.test.ts`, and run the corpus test. A consumable entry point via `@termless/test` — so grading a backend doesn't require patching termless's own test file — is planned, no date yet.
+**Grading your own backend:** the corpus runner currently lives in the termless git repository (not in the published npm packages). Clone `https://github.com/beorn/termless`, implement `TerminalBackend`, add a `[name, factory]` entry next to the existing ones in `tests/corpus-conformance.test.ts`, and run:
+
+```bash
+npx vitest run tests/corpus-conformance.test.ts   # npm / Node
+bun vitest run tests/corpus-conformance.test.ts   # Bun
+```
+
+A consumable entry point via `@termless/test` — so grading a backend doesn't require cloning and patching termless's own test file — is planned, no date yet.
 
 The full contract (case schema, suite directory shape, growth triggers) is [`corpus/README.md`](corpus/README.md); the narrative version is on the [docs site](https://termless.dev/advanced/conformance-corpus).
 
@@ -430,21 +451,24 @@ Import from `@termless/core/terminal` when your module graph must stay free of b
 
 ## Packages
 
-| Package                                     | Description                                                         |
-| ------------------------------------------- | ------------------------------------------------------------------- |
-| [termless](.)                               | Core: Terminal, PTY, SVG/PNG screenshots, key mapping, region views |
-| [@termless/xtermjs](packages/xtermjs)       | xterm.js backend (`@xterm/headless`)                                |
-| [@termless/ghostty](packages/ghostty)       | Ghostty backend (`ghostty-web` WASM)                                |
-| [@termless/vt100](packages/vt100)           | Pure TypeScript VT100 emulator (zero native deps)                   |
-| [@termless/alacritty](packages/alacritty)   | Alacritty backend (`alacritty_terminal` via napi-rs)                |
-| [@termless/wezterm](packages/wezterm)       | WezTerm backend (`wezterm-term` via napi-rs)                        |
-| [@termless/peekaboo](packages/peekaboo)     | OS-level terminal automation (xterm.js + real app)                  |
-| [@termless/web-player](packages/web-player) | Browser xterm.js player for `.cast` / `.tape` playback              |
-| [@termless/vt100-rust](packages/vt100-rust) | Rust vt100 crate via napi-rs (reference implementation)             |
-| [@termless/libvterm](packages/libvterm)     | neovim's libvterm via Emscripten WASM                               |
-| [@termless/kitty](packages/kitty)           | Kitty VT parser built from GPL source (not distributed)             |
-| [@termless/test](packages/viterm)           | Vitest matchers, fixtures, and snapshot serializer                  |
-| [@termless/cli](packages/cli)               | CLI (`termless record`, `termless play`) + MCP server               |
+| Package                                             | Description                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| [termless](.)                                       | Core: Terminal, PTY, SVG/PNG screenshots, key mapping, region views |
+| [@termless/xtermjs](packages/xtermjs)               | xterm.js backend (`@xterm/headless`)                                |
+| [@termless/ghostty](packages/ghostty)               | Ghostty backend (`ghostty-web` WASM)                                |
+| [@termless/vt100](packages/vt100)                   | Pure TypeScript VT100 emulator (zero native deps)                   |
+| [@termless/vt220](packages/vt220)                   | Pure TypeScript VT220 emulator (zero native deps)                   |
+| [@termless/vterm](packages/vterm)                   | Full-featured pure TypeScript terminal emulator (`vterm.js`)        |
+| [@termless/alacritty](packages/alacritty)           | Alacritty backend (`alacritty_terminal` via napi-rs)                |
+| [@termless/wezterm](packages/wezterm)               | WezTerm backend (`tattoy-wezterm-term`, fork of `wezterm-term`)     |
+| [@termless/peekaboo](packages/peekaboo)             | OS-level terminal automation (xterm.js + real app)                  |
+| [@termless/web-player](packages/web-player)         | Browser xterm.js player for `.cast` / `.tape` playback              |
+| [@termless/vt100-rust](packages/vt100-rust)         | Rust vt100 crate via napi-rs (reference implementation)             |
+| [@termless/libvterm](packages/libvterm)             | neovim's libvterm via Emscripten WASM                               |
+| [@termless/ghostty-native](packages/ghostty-native) | Native Ghostty backend (`ghostty-vt` Zig via napigen N-API)         |
+| [@termless/kitty](packages/kitty)                   | Kitty VT parser built from GPL source (not distributed)             |
+| [@termless/test](packages/viterm)                   | Vitest matchers, fixtures, and snapshot serializer                  |
+| [@termless/cli](packages/cli)                       | CLI (`termless record`, `termless play`) + MCP server               |
 
 ## How Termless Compares
 
@@ -480,27 +504,27 @@ Termless is the **only** headless terminal testing library that supports multi-b
 
 ## Recording & Playback
 
-Record terminal sessions and play them back as animated output -- no ffmpeg, no Chromium:
+Record terminal sessions and play them back as animated output -- no ffmpeg, no Chromium by default (after `npm install -D @termless/cli`, run via `npx termless` or `bunx termless`):
 
 ```bash
-# Record a command to a tape file
-termless record -o demo.tape -- ls -la
+# Record a command to a tape file (replace `ls -la` with your own command after `--`)
+npx termless record -o demo.tape -- ls -la
 
 # Play back as an animated GIF
-termless play -o demo.gif demo.tape
+npx termless play -o demo.gif demo.tape
 
 # Play a native bundle/archive: prefer non-empty commands, else disclose io
-termless play demo.ttyz
-termless play --source=io demo.tty
+npx termless play demo.ttyz
+npx termless play --source=io demo.tty
 
 # Cross-terminal comparison
-termless play -b vterm,ghostty --compare side-by-side demo.tape
+npx termless play -b vterm,ghostty --compare side-by-side demo.tape
 
 # Scripted recording with inline tape commands
-termless rec -t 'Type "hello"\nEnter\nScreenshot' -- bash
+npx termless rec -t 'Type "hello"\nEnter\nScreenshot' -- bash
 
 # Record to asciicast format
-termless record -o demo.cast -- my-app
+npx termless record -o demo.cast -- my-app
 ```
 
 Output formats: GIF, animated SVG, APNG, PNG, asciicast v2 -- all pure JS, no ffmpeg. See the [Recording & Playback docs](https://termless.dev/guide/recording-sessions) for full details.
@@ -510,15 +534,18 @@ Output formats: GIF, animated SVG, APNG, PNG, asciicast v2 -- all pure JS, no ff
 For scripting and AI agents, `@termless/cli` provides recording, playback, and an MCP server:
 
 ```bash
-# Record and play terminal sessions
-termless record -o demo.tape -- ls -la
-termless play -o demo.gif demo.tape
+# Install the CLI locally, then invoke via npx (or bunx termless)
+npm install -D @termless/cli
 
-# Capture mode: run command, press keys, take screenshot
-termless record --keys j,j,Enter -o /tmp/out.svg -- bun km view /path
+# Record and play terminal sessions
+npx termless record -o demo.tape -- ls -la
+npx termless play -o demo.gif demo.tape
+
+# Capture mode: run your command, press keys, take a screenshot
+npx termless record --keys j,j,Enter -o /tmp/out.svg -- <your-command>
 
 # MCP server for AI agents (Claude Code, etc.)
-termless mcp
+npx termless mcp
 ```
 
 See the [CLI & MCP docs](https://termless.dev/reference/cli) for full options.

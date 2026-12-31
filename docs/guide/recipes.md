@@ -7,6 +7,10 @@ description: Real-world Termless testing patterns for Go, Rust, Python TUI apps,
 
 Real-world testing patterns for common scenarios.
 
+::: info Node.js PTY dependency
+Recipes below that call `term.spawn()` require the optional peer dependency `node-pty` on Node.js (`npm install node-pty`). Bun has native PTY support built in and does not need `node-pty`.
+:::
+
 ## Testing a Go TUI App (Bubbletea)
 
 Spawn the compiled binary and interact via PTY:
@@ -34,12 +38,12 @@ test("bubbletea app navigates list", async () => {
 
 ## Testing a Rust TUI App (Ratatui)
 
-Same pattern -- spawn the release binary and drive it with keypresses:
+Build the release binary once (`cargo build --release`), then spawn it directly and drive it with keypresses:
 
 ```typescript
 test("ratatui dashboard renders", async () => {
   const term = createTestTerminal({ cols: 120, rows: 40 })
-  await term.spawn(["cargo", "run", "--release"])
+  await term.spawn(["./target/release/my-app"])
 
   await expect(term.screen).toContainText("Dashboard", { timeout: 15000 })
   expect(term).toBeInMode("altScreen")
@@ -51,7 +55,7 @@ test("ratatui dashboard renders", async () => {
 ```
 
 ::: tip Build time
-Rust builds can be slow. Use `cargo build --release` in a setup step and spawn the binary directly to avoid rebuilding on every test run.
+Run `cargo build --release` in a setup step (or CI build step) and spawn `./target/release/my-app` directly rather than `cargo run --release` so Cargo does not check or rebuild on every test run.
 :::
 
 ## Testing a Python TUI App (Textual)
@@ -157,7 +161,24 @@ Termless runs headless with no display dependencies. Add it to any CI pipeline:
 
 ::: code-group
 
-```yaml [GitHub Actions]
+```yaml [GitHub Actions (Node / npm)]
+name: Terminal Tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run
+        # No display needed -- Termless runs headless
+```
+
+```yaml [GitHub Actions (Bun)]
 name: Terminal Tests
 on: [push, pull_request]
 
@@ -174,10 +195,10 @@ jobs:
 
 ```yaml [GitLab CI]
 terminal-tests:
-  image: oven/bun:latest
+  image: node:24
   script:
-    - bun install
-    - bun vitest run
+    - npm ci
+    - npx vitest run
 ```
 
 :::
